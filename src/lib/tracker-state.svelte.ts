@@ -58,6 +58,13 @@ class TrackerState {
     this.lines = new Set(line ? [line] : lineOptions);
   }
 
+  /** The filters as ?line= / ?maker= values (null when that filter is off), so the address can be shared. */
+  get urlFilters() {
+    const one = <T,>(set: Set<T>, all: number) => (set.size === 1 && all > 1 ? [...set][0] : null);
+    const maker = one(this.manufacturers, manufacturerOptions.length);
+    return { line: one(this.lines, lineOptions.length), maker: maker ? makerSlug(maker) : null };
+  }
+
   /** Plain-words description of the active filters, e.g. "Titagarh trains" or "BEML trains on the Pink Line". */
   get filterLabel() {
     const makers = this.manufacturers.size === manufacturerOptions.length ? '' : [...this.manufacturers].map((m) => manufacturerShortLabels[m] ?? m).join(' and ');

@@ -31,15 +31,21 @@
     appliedSearch = search;
     tracker.applyFromUrl(page.url.searchParams);
   });
-  // Clearing also drops ?maker= / ?line= from the address, so a refresh doesn't switch the filter back on.
-  function clearAll() {
-    tracker.clearFilters();
-    if (!page.url.searchParams.has('maker') && !page.url.searchParams.has('line')) return;
-    const url = new URL(page.url);
-    url.searchParams.delete('maker');
-    url.searchParams.delete('line');
-    replaceState(url, page.state);
-  }
+  // And the other way: the chips are mirrored into ?line= / ?maker=, so the address is a shareable link to
+  // this view. It also carries filters picked on the other page (they live in shared state) into this URL.
+  $effect(() => {
+    const { line, maker } = tracker.urlFilters;
+    // The real address, not page.url: page.url keeps the navigated URL and doesn't follow replaceState.
+    const url = new URL(location.href);
+    for (const [key, value] of [['line', line], ['maker', maker]] as const) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.search === location.search) return;
+    appliedSearch = url.search;
+    try { replaceState(url, page.state); } catch { /* router not ready on first load; the next change syncs it */ }
+  });
+  function clearAll() { tracker.clearFilters(); }
 </script>
 
 <div class="toolbar">
