@@ -38,7 +38,7 @@
         <button type="button" aria-pressed={mode === id} onclick={() => (mode = id as keyof typeof modes)}>{def.label}</button>
       {/each}
     </div>
-    <span class="label">{m.label} on {formatDate(selectedDate)}</span>
+    <span class="label">{m.label} as of {formatDate(selectedDate)}</span>
     <strong class="tnum">{atDate}<span class="of">{ordered === undefined ? ' ordered total unavailable' : ` of ${ordered} ordered`}</span></strong>
     {#each sharedPools as pool}<span class="sub">Includes the shared {poolLabel(pool)} order.</span>{/each}
     {#if firstDate}<span class="sub tnum">{m.first} {formatDate(firstDate)}</span>{/if}
