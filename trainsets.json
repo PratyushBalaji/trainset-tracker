@@ -497,7 +497,12 @@
           "sources":["https://x.com/blrmetrotracker/status/2087447902323196187"],
           "comments":"Trainset was spotted in Odisha on 2026-08-12, close to the Titagarh Rail Systems factory. The actual factory dispatch date is unconfirmed, but was on or before 2026-08-12."
         },
-        "depot_arrival": {"date":"2026-08-20","sources":["https://www.deccanherald.com/india/karnataka/bengaluru/namma-metro-gets-4th-new-trainfor-green-line-4122936","https://x.com/i/status/2091947374268854545","https://www.nativeplanet.com/news/namma-metros-fourth-train-bmrcl-received-its-fourth-train-inspection-process-to-begin-soon-023835.html"]}
+        "depot_arrival": {"date":"2026-08-20","sources":["https://www.deccanherald.com/india/karnataka/bengaluru/namma-metro-gets-4th-new-trainfor-green-line-4122936","https://x.com/i/status/2091947374268854545","https://www.nativeplanet.com/news/namma-metros-fourth-train-bmrcl-received-its-fourth-train-inspection-process-to-begin-soon-023835.html"]},
+        "revenue_induction": {
+          "date": "2026-12-08",
+          "sources": ["https://x.com/ChristinMP_/status/2130341308103524627"],
+          "comments": "Inducted on or before 8 December 2026; exact date unconfirmed."
+        }
       }
     },
     "bmrcl-4rs-dm-ts020": {
@@ -513,6 +518,11 @@
         "depot_arrival": {
           "date":"2026-09-06",
           "sources":["https://x.com/blrmetrotracker/status/2096591363307626998"]
+        },
+        "revenue_induction": {
+          "date": "2026-12-08",
+          "sources": ["https://x.com/ChristinMP_/status/2130341308103524627"],
+          "comments": "Inducted on or before 8 December 2026; exact date unconfirmed."
         }
       }
     },
