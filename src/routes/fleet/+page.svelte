@@ -6,8 +6,9 @@
   import CoverageNote from '$lib/components/CoverageNote.svelte';
   import TrainsetCard from '$lib/components/TrainsetCard.svelte';
   import TrainsetDetail from '$lib/components/TrainsetDetail.svelte';
-  import { contractCode, lineColors, lineLabels, lineOrder, manufacturerCodes } from '$lib/data/presentation';
-  import { dataset, decorateTrainsetForDate } from '$lib/data/resolve';
+  import { contractCode, lineColors, lineLabels, manufacturerCodes } from '$lib/data/presentation';
+  import { dataset } from '$lib/data/resolve';
+  import { fleetSnapshot } from '$lib/data/fleet-snapshot';
   import { formatDate } from '$lib/data/date';
   import { contractProgress } from '$lib/data/contract-progress';
   import { tracker, trackerToday } from '$lib/tracker-state.svelte';
@@ -36,12 +37,9 @@
 
   const contracts = contractProgress(trackerToday);
   // Fleet is always today's status; going back in time is Lifecycle's job.
-  let dated = $derived(tracker.fleet.map((t) => decorateTrainsetForDate(t, trackerToday)));
-  let counts = $derived(dated.reduce((acc, t) => { acc[t.currentStage.id] = (acc[t.currentStage.id] ?? 0) + 1; return acc; }, {} as Record<string, number>));
-  let groups = $derived(lineOrder.concat([...new Set(dated.map((t) => t.displayLine))].filter((l) => !lineOrder.includes(l)))
-    .map((line) => {
-      const trains = dated.filter((t) => t.displayLine === line);
-      const stage = (id: string) => trains.filter((t) => t.currentStage.id === id).length;
+  let fleet = $derived(fleetSnapshot(trackerToday, tracker.fleet));
+  let groups = $derived(fleet.lines
+    .map(({ line, trains, inService, testing, inTransit }) => {
       // One segment per contract on this line, e.g. "4RS-DM CBTC · CRRC / TRSL | 5RS-DM CBTC · BEML · 6 on order".
       const byContract = new Map<string, typeof trains>();
       for (const t of trains) byContract.set(t.contractId, [...(byContract.get(t.contractId) ?? []), t]);
@@ -56,12 +54,10 @@
         const signalling = dataset.rolling_stock[p.contract.rolling_stock[0]]?.signalling ?? '';
         segments.push(`${p.code} ${signalling} · ${manufacturerCodes[p.contract.awardee] ?? p.contract.awardee}`);
       }
-      const families = segments;
-      const summary = [stage('service') && `${stage('service')} in service`, stage('testing') && `${stage('testing')} testing`, stage('dispatch') && `${stage('dispatch')} in transit`].filter(Boolean).join(' · ') || 'Not yet delivered';
-      return { line, trains, families: families.join(' | '), summary };
-    })
-    .filter((group) => group.trains.length));
-  let selected = $derived(selectedId ? (dated.find((t) => t.id === selectedId) ?? null) : null);
+      const summary = [inService && `${inService} in service`, testing && `${testing} testing`, inTransit && `${inTransit} in transit`].filter(Boolean).join(' · ') || 'Not yet delivered';
+      return { line, trains, families: segments.join(' | '), summary };
+    }));
+  let selected = $derived(selectedId ? (fleet.lines.flatMap((l) => l.trains).find((t) => t.id === selectedId) ?? null) : null);
 
   async function select(id: string, element?: HTMLElement) {
     origin = element ?? null;
@@ -89,7 +85,7 @@
 <main class="fleet-page" style={`--toolbar-height: ${toolbarHeight}px`}>
   <FleetToolbar title="Fleet">
     {#snippet summary()}
-      <span class="tnum"><strong class="svc">{counts.service ?? 0}</strong> in service · <strong class="tst">{counts.testing ?? 0}</strong> undergoing testing{#if counts.dispatch} · <strong class="dsp">{counts.dispatch}</strong> in transit{/if} · as of {formatDate(trackerToday)}</span>
+      <span class="tnum"><strong class="svc">{fleet.tracked.inService}</strong> in service · <strong class="tst">{fleet.testing}</strong> undergoing testing{#if fleet.inTransit} · <strong class="dsp">{fleet.inTransit}</strong> in transit{/if} · as of {formatDate(trackerToday)}</span>
     {/snippet}
   </FleetToolbar>
 

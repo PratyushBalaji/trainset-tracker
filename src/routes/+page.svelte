@@ -1,12 +1,11 @@
 <script lang="ts">
   import { ArrowRight } from '@lucide/svelte';
   import { formatDate, todayIsoDate } from '$lib/data/date';
-  import { lineColors, lineLabels, lineOrder, rollingStockDesign, trainDesignLabels } from '$lib/data/presentation';
+  import { lineColors, lineLabels, rollingStockDesign, trainDesignLabels } from '$lib/data/presentation';
   import NetworkMap from '$lib/components/NetworkMap.svelte';
   import TrainIcon from '$lib/components/TrainIcon.svelte';
-  import { decorateTrainsetForDate, resolvedTrainsets } from '$lib/data/resolve';
-  import { trackedContractsLabel, untrackedFleet } from '$lib/data/coverage';
-  import { pendingOn } from '$lib/data/contract-progress';
+  import { resolvedTrainsets } from '$lib/data/resolve';
+  import { fleetSnapshot, trackedContractsLabel, untrackedFleet } from '$lib/data/fleet-snapshot';
   import { buildStories } from '$lib/data/stories';
   import StoryCarousel from '$lib/components/StoryCarousel.svelte';
   import ContractsCard from '$lib/components/ContractsCard.svelte';
@@ -15,22 +14,15 @@
   const today = todayIsoDate();
   const contracts = contractSummaries(today);
   const lastDataUpdate = __TRAINSETS_UPDATED_AT__ ? formatDate(todayIsoDate(new Date(__TRAINSETS_UPDATED_AT__))) : null;
-  const fleet = resolvedTrainsets.map((t) => decorateTrainsetForDate(t, today));
-  const count = (id: string) => fleet.filter((t) => t.currentStage.id === id).length;
+  const fleet = fleetSnapshot(today);
   const stats = [
-    { label: 'In service', value: count('service') + untrackedFleet.trainsets, color: 'var(--service)', note: `${count('service')} newly inducted + ${untrackedFleet.trainsets}` },
-    { label: 'Undergoing testing', value: count('testing'), color: 'var(--testing)' },
-    { label: 'Currently in transit', value: count('dispatch'), color: 'var(--dispatch-ink)' },
-    { label: 'Pending delivery', value: pendingOn(today), color: 'var(--muted)' }
+    { label: 'In service', value: fleet.inService, color: 'var(--service)', note: `${fleet.tracked.inService} newly inducted + ${untrackedFleet.trainsets}` },
+    { label: 'Undergoing testing', value: fleet.testing, color: 'var(--testing)' },
+    { label: 'Currently in transit', value: fleet.inTransit, color: 'var(--dispatch-ink)' },
+    { label: 'Pending delivery', value: fleet.pending, color: 'var(--muted)' }
   ];
-  const board = lineOrder
-    .map((line) => {
-      const trains = fleet.filter((t) => t.displayLine === line);
-      // Only the designs of the tracked trains in this row; older fleets have their own row.
-      const designs = [...new Set(trains.map((t) => rollingStockDesign[t.rollingStockId]).filter(Boolean))];
-      return { line, trains, designs };
-    })
-    .filter((row) => row.trains.length);
+  // Only the designs of the tracked trains in each row; older fleets have their own row.
+  const board = fleet.lines.map(({ line, trains }) => ({ line, trains, designs: [...new Set(trains.map((t) => rollingStockDesign[t.rollingStockId]).filter(Boolean))] }));
   const stories = buildStories(today);
 </script>
 
