@@ -101,6 +101,12 @@ export function getMilestone(milestones: ResolvedMilestone[], key: MilestoneKey)
   return milestones.find((milestone) => milestone.key === key);
 }
 
+/** Date of a milestone, if it is recorded on or before `by` (any recorded date when `by` is omitted). */
+export function milestoneDate(milestones: ResolvedMilestone[], key: MilestoneKey, by?: string): string | undefined {
+  const date = getMilestone(milestones, key)?.date;
+  return date && (!by || date <= by) ? date : undefined;
+}
+
 export function getCurrentStage(
   milestones: ResolvedMilestone[],
   selectedDate: string

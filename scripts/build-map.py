@@ -44,15 +44,15 @@ def main(src: str) -> None:
     root = tree.getroot()
     parent = {c: p for p in root.iter() for c in p}
 
-    # Drop editor-only and hidden elements.
+    # Drop editor-only and hidden elements (a dropped element takes its subtree with it).
     for el in list(root.iter()):
-        tag = el.tag.split('}')[-1]
         if el is root:
             continue
-        if el.tag.startswith('{%s}' % SODI) or tag in ('metadata',) or hidden(el):
-            p = parent.get(el)
-            if p is not None and el in list(p):
-                p.remove(el)
+        if el.tag.startswith('{%s}' % SODI) or el.tag.split('}')[-1] == 'metadata' or hidden(el):
+            try:
+                parent[el].remove(el)
+            except ValueError:
+                pass  # already gone with an ancestor
 
     # Tag layers for the page.
     layers = []
@@ -86,7 +86,7 @@ def main(src: str) -> None:
             w, h = largest[key]
             target = (max(1, round(w * 4)), max(1, round(h * 4)))
             if img.width > target[0] or img.height > target[1]:
-                img.thumbnail(target, Image.LANCZOS)
+                img.thumbnail(target, Image.Resampling.LANCZOS)
             path = asset_dir / f'{key}.png'
             img.save(path, optimize=True)
             embedded[key] = 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode()
@@ -95,6 +95,11 @@ def main(src: str) -> None:
             if attr in im.attrib:
                 del im.attrib[attr]
         im.set('href', written[key])
+
+    # Images from earlier builds that this map no longer uses would otherwise keep being deployed.
+    for stale in asset_dir.glob('*.png'):
+        if stale.stem not in written:
+            stale.unlink()
 
     # Strip editor attributes.
     for el in root.iter():

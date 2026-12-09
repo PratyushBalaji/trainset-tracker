@@ -1,6 +1,6 @@
 // Chapter 3: opening dates. Targets, outcomes and months late come from the delay story; this file picks
 // the most telling sections and words them.
-import { daysBetween, formatDate, MONTHS, monthsBetween, toMonths, yearFraction } from '../date';
+import { daysBetween, formatDate, MONTHS, monthsBetween, toMonths } from '../date';
 import { lineDelayStory, outcomeNote, plainTargetLabel, type SectionStory } from '../delay-story';
 import { lines } from '../lines';
 import { networkPaths } from '../network-map';
@@ -27,7 +27,9 @@ function shortStops(s: SectionStory): { stops: { label: string; full: string; st
   const opening = s.opening?.date;
   if (opening) {
     let cut = list.length;
-    while (cut > 0 && list[cut - 1].ok && Math.abs(yearFraction(list[cut - 1].date) - yearFraction(opening)) * 365 <= 7) cut--;
+    // Within a week either side of the opening (daysBetween is never negative, so measure both ways).
+    const daysApart = (date: string) => Math.max(daysBetween(date, opening), daysBetween(opening, date));
+    while (cut > 0 && list[cut - 1].ok && daysApart(list[cut - 1].date) <= 7) cut--;
     if (list.length - cut > 1) {
       const day = `${Number(opening.slice(8, 10))} ${MONTHS[Number(opening.slice(5, 7)) - 1]} ${opening.slice(0, 4)}`;
       list = [...list.slice(0, cut), { label: day, date: opening, full: list.slice(cut).map((x) => x.full).join(', '), ok: true, state: 'kept' }];

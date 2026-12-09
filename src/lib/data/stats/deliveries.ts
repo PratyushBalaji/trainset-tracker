@@ -2,7 +2,7 @@
 import { contractProgress } from '../contract-progress';
 import { daysBetween, monthLabel, monthsBetween } from '../date';
 import { contractCode, joinList, lineColors, rollingStockDesign } from '../presentation';
-import { dataset, resolvedTrainsets } from '../resolve';
+import { dataset } from '../resolve';
 import { lineKey, makerName, makerPlaces, mean, median, plural, range, SPEED, TITAGARH, type Tile } from './shared';
 import type { FleetTrain } from './trains';
 
@@ -85,8 +85,7 @@ export function deliveryTiles(trains: FleetTrain[], today: string): Tile[] {
   }
 
   // Titagarh factory to depot
-  const dispatchOf = (t: FleetTrain) => resolvedTrainsets.find((r) => r.id === t.id)!.milestones.find((m) => m.key === 'factory_dispatch')!.date;
-  const transit = trains.filter((t) => t.maker === TITAGARH && t.trip).sort((a, b) => dispatchOf(a).localeCompare(dispatchOf(b)));
+  const transit = trains.filter((t) => t.maker === TITAGARH && t.trip).sort((a, b) => a.trip!.from.localeCompare(b.trip!.from));
   if (transit.length >= 4) {
     const firstT = transit[0].trip!.days, lastT = transit.at(-1)!.trip!.days;
     const recentT = transit.slice(-4).map((t) => t.trip!.days);

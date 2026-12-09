@@ -3,10 +3,11 @@
 import { daysBetween } from '../date';
 import { lineDelayStory } from '../delay-story';
 import { dateQualification } from '../evidence';
+import { getMilestone, milestoneDate } from '../lifecycle';
 import { lines } from '../lines';
 import { rollingStockDesign, type TrainDesign } from '../presentation';
 import { resolvedTrainsets } from '../resolve';
-import type { ResolvedTrainset } from '../types';
+import type { MilestoneKey, ResolvedTrainset } from '../types';
 
 export interface FleetTrain {
   id: string;
@@ -23,8 +24,8 @@ export interface FleetTrain {
   servedOn?: string;
   transitDays?: number;
   /** Factory to depot from any recorded dates (approximate ones included), unless a reviewed note
-   * says the dates don't measure the trip. Used for the trend chart. */
-  trip?: { days: number; approx: boolean };
+   * says the dates don't measure the trip. Used for the trend chart, in order of `from` (dispatch). */
+  trip?: { from: string; days: number; approx: boolean };
   /** Depot arrival to first passengers, or to today while still waiting. */
   depotDays?: number;
   waiting: boolean;
@@ -32,16 +33,16 @@ export interface FleetTrain {
   beforeOpening: boolean;
 }
 
-function reportedDate(t: ResolvedTrainset, key: string, today: string): string | undefined {
-  const m = t.milestones.find((x) => x.key === key);
+function reportedDate(t: ResolvedTrainset, key: MilestoneKey, today: string): string | undefined {
+  const m = getMilestone(t.milestones, key);
   if (!m || m.date > today) return undefined;
   const p = m.presentation;
   return p?.inferred || p?.derived || p?.approximate ? undefined : m.date;
 }
 
 /** A date the site shows as exact: no "on or before/after", no unconfirmed note, nothing inferred. */
-function exactDate(t: ResolvedTrainset, key: string, today: string): string | undefined {
-  const m = t.milestones.find((x) => x.key === key);
+function exactDate(t: ResolvedTrainset, key: MilestoneKey, today: string): string | undefined {
+  const m = getMilestone(t.milestones, key);
   if (!m || m.date > today) return undefined;
   const q = dateQualification(m);
   return q.relation === 'exact' && !q.inferred && !q.derived && !q.approximate ? m.date : undefined;
@@ -55,14 +56,14 @@ const tripExclusions: Record<string, { key: 'factory_dispatch' | 'depot_arrival'
   'bmrcl-4rs-dm-ts018': { key: 'depot_arrival', date: '2026-04-14', reason: 'arrival only known as on or before 14 Apr, and it left in two halves' }
 };
 
-function tripOf(t: ResolvedTrainset, today: string): { days: number; approx: boolean } | undefined {
-  const dispatch = t.milestones.find((m) => m.key === 'factory_dispatch');
-  const arrival = t.milestones.find((m) => m.key === 'depot_arrival');
+function tripOf(t: ResolvedTrainset, today: string): FleetTrain['trip'] {
+  const dispatch = getMilestone(t.milestones, 'factory_dispatch');
+  const arrival = getMilestone(t.milestones, 'depot_arrival');
   if (!dispatch || !arrival || arrival.date > today) return undefined;
   const ex = tripExclusions[t.id];
   if (ex && (ex.key === 'factory_dispatch' ? dispatch : arrival).date === ex.date) return undefined;
   const approx = !exactDate(t, 'factory_dispatch', today) || !exactDate(t, 'depot_arrival', today);
-  return { days: daysBetween(dispatch.date, arrival.date), approx };
+  return { from: dispatch.date, days: daysBetween(dispatch.date, arrival.date), approx };
 }
 
 /** First passenger opening of any section of each line, from the reviewed timelines. */
@@ -78,15 +79,14 @@ function firstOpenings(today: string): Record<string, string> {
 export function fleetTrains(today: string): FleetTrain[] {
   const openings = firstOpenings(today);
   return resolvedTrainsets.map((t) => {
-    const arrivedAny = t.milestones.find((m) => m.key === 'depot_arrival')?.date;
-    const arrived = arrivedAny && arrivedAny <= today ? arrivedAny : undefined;
+    const arrived = milestoneDate(t.milestones, 'depot_arrival', today);
     const dispatchedOn = reportedDate(t, 'factory_dispatch', today);
     const arrivedOn = reportedDate(t, 'depot_arrival', today);
     const servedOn = reportedDate(t, 'revenue_induction', today);
     // Factory to depot is a short trip, so a loose date on either end can swamp it: both must be exact.
     const exactDispatch = exactDate(t, 'factory_dispatch', today);
     const exactArrival = exactDate(t, 'depot_arrival', today);
-    const served = t.milestones.some((m) => m.key === 'revenue_induction' && m.date <= today);
+    const served = milestoneDate(t.milestones, 'revenue_induction', today) !== undefined;
     const opening = openings[t.displayLine];
     return {
       id: t.id,

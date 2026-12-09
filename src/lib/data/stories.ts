@@ -1,7 +1,8 @@
 // Home page story slides. Every figure is computed from trainsets.json / lines.json at build time,
 // through the contract-progress and delay-story modules; this file only picks and words them.
 import { daysBetween, formatDate, monthLabel, monthsBetween, toMonths } from './date';
-import { contractProgress, isDelivered } from './contract-progress';
+import { contractProgress } from './contract-progress';
+import { milestoneDate } from './lifecycle';
 import { lineDelayStory, outcomeNote } from './delay-story';
 import { lines } from './lines';
 import { lineColors, lineShortLabels } from './presentation';
@@ -26,8 +27,8 @@ export interface Story {
 }
 
 const mo = (n: number) => `${n} month${n === 1 ? '' : 's'}`;
-const dateOf = (t: ResolvedTrainset, key: string) => t.milestones.find((m) => m.key === key)?.date;
-const delivered = (t: ResolvedTrainset, today: string) => (isDelivered(t, today) ? dateOf(t, 'depot_arrival') : undefined);
+const delivered = (t: ResolvedTrainset, today: string) => milestoneDate(t.milestones, 'depot_arrival', today);
+const inducted = (t: ResolvedTrainset, today: string) => milestoneDate(t.milestones, 'revenue_induction', today);
 
 // Lines whose carousel list ends with the inauguration and opening instead of each met date.
 const compactEnding = new Set(['pink']);
@@ -165,8 +166,8 @@ function contractStory(id: string, today: string): Story | null {
 function waitedStory(today: string): Story | null {
   const rows = resolvedTrainsets.flatMap((t) => {
     const d = delivered(t, today);
-    const s = dateOf(t, 'revenue_induction');
-    return d && s && s <= today ? [{ t, days: daysBetween(d, s) }] : [];
+    const s = inducted(t, today);
+    return d && s ? [{ t, days: daysBetween(d, s) }] : [];
   }).sort((a, b) => b.days - a.days);
   if (!rows.length) return null;
   const top = rows[0];
@@ -190,8 +191,7 @@ function waitedStory(today: string): Story | null {
 function waitingNowStory(today: string): Story | null {
   const rows = resolvedTrainsets.flatMap((t) => {
     const d = delivered(t, today);
-    const s = dateOf(t, 'revenue_induction');
-    return d && !(s && s <= today) ? [{ t, days: daysBetween(d, today), since: d }] : [];
+    return d && !inducted(t, today) ? [{ t, days: daysBetween(d, today), since: d }] : [];
   }).sort((a, b) => b.days - a.days);
   if (!rows.length) return null;
   const byLine = Object.entries(rows.reduce((acc, r) => { acc[r.t.displayLine] = (acc[r.t.displayLine] ?? 0) + 1; return acc; }, {} as Record<string, number>));

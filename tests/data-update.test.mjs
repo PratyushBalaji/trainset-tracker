@@ -21,3 +21,12 @@ test('unavailable or invalid metadata never substitutes the current date', async
   assert.equal(await fetchLastDataUpdate(async () => new Response(null, { status: 403 })), null);
   assert.equal(await fetchLastDataUpdate(async () => { throw new Error('Offline'); }), null);
 });
+
+test('a GitHub token, when set, is sent so builds are not rate-limited; none is sent otherwise', async () => {
+  let headers;
+  const capture = async (_url, options) => { headers = options.headers; return Response.json([]); };
+  await fetchLastDataUpdate(capture, 'abc123');
+  assert.equal(headers.Authorization, 'Bearer abc123');
+  await fetchLastDataUpdate(capture, '');
+  assert.equal(headers.Authorization, undefined);
+});

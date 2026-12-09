@@ -7,6 +7,7 @@
 //
 // The home page, the Contracts card, Stats, Stories and the Fleet headers all read these numbers here.
 import { addDays, daysBetween } from './date';
+import { milestoneDate } from './lifecycle';
 import { contractCode, lineOrder, manufacturerShortLabels, rollingStockDesign, type TrainDesign } from './presentation';
 import { dataset, decorateTrainsetForDate, resolvedTrainsets } from './resolve';
 import type { RawContract, ResolvedTrainset } from './types';
@@ -41,13 +42,10 @@ export interface ContractProgress {
   projectedFinish?: string;
 }
 
-const deliveredOn = (t: ResolvedTrainset, date: string) => {
-  const d = t.milestones.find((m) => m.key === 'depot_arrival')?.date;
-  return d && d <= date ? d : undefined;
-};
+const deliveredOn = (t: ResolvedTrainset, date: string) => milestoneDate(t.milestones, 'depot_arrival', date);
 export const isDelivered = (t: ResolvedTrainset, date: string) => deliveredOn(t, date) !== undefined;
 export const isShipped = (t: ResolvedTrainset, date: string) =>
-  t.milestones.some((m) => (m.key === 'factory_dispatch' || m.key === 'depot_arrival') && m.date <= date);
+  isDelivered(t, date) || milestoneDate(t.milestones, 'factory_dispatch', date) !== undefined;
 
 // Reviewed readings of contract delivery terms (prose in trainsets.json). Each applies only while the
 // stored text still matches, like reviewed-targets.ts.

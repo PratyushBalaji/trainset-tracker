@@ -14,7 +14,7 @@ const lineRank = (line: LineId) => {
 };
 
 /** Trainsets in line opening order, then contract, then number. */
-export const orderedTrainsets = [...resolvedTrainsets].sort(
+const trainsetsInLineOrder = [...resolvedTrainsets].sort(
   (a, b) => lineRank(a.displayLine) - lineRank(b.displayLine) || a.contractId.localeCompare(b.contractId) || a.sortNumber - b.sortNumber
 );
 
@@ -32,7 +32,7 @@ class TrackerState {
   get filtersActive() { return this.manufacturers.size !== manufacturerOptions.length || this.lines.size !== lineOptions.length; }
 
   get fleet() {
-    return orderedTrainsets.filter((t) => this.manufacturers.has(t.manufacturer) && this.lines.has(t.displayLine));
+    return trainsetsInLineOrder.filter((t) => this.manufacturers.has(t.manufacturer) && this.lines.has(t.displayLine));
   }
   get dated() { return this.fleet.map((t) => decorateTrainsetForDate(t, this.selectedDate)); }
 
