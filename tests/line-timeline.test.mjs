@@ -44,10 +44,10 @@ const load = (file) => loadModule(new URL(file, import.meta.url));
 const { buildLineTimeline, historyDateLabel, trainMilestoneGroups } = await import(load('../src/lib/data/line-timeline.ts'));
 const { todayIsoDate, percentageBetween } = await import(load('../src/lib/data/date.ts'));
 const { milestoneDateLabel, referenceCount } = await import(load('../src/lib/data/evidence.ts'));
-const { createChartDrag } = await import(load('../src/lib/data/chart-drag.ts'));
+const { createChartDrag } = await import(load('../src/lib/data/gantt.ts'));
 const { getCurrentStage, buildTimelineSegments, timelineStageDefinitions } = await import(load('../src/lib/data/lifecycle.ts'));
 const { reviewedQualification } = await import(load('../src/lib/data/reviewed-qualifications.ts'));
-const { togglePinned, emphasizedStage } = await import(load('../src/lib/data/chart-interaction.ts'));
+const { togglePinned, emphasizedStage } = await import(load('../src/lib/data/gantt-inspection.ts'));
 const { buildServiceBands } = await import(load('../src/lib/data/service-chart.ts'));
 
 test('Gantt includes only dispatch, testing and service without changing historical statuses', () => {

@@ -1,18 +1,10 @@
 <script lang="ts">
-  import { onDestroy, tick, type Snippet } from 'svelte';
+  import { onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { EyeOff } from '@lucide/svelte';
   import IntervalPreview from './IntervalPreview.svelte';
-  import { emphasizedStage, togglePinned } from '$lib/data/chart-interaction';
-  import { createChartDrag } from '$lib/data/chart-drag';
-  import { milestoneDateLabel, referenceCount } from '$lib/data/evidence';
-  import {
-    formatDate,
-    addDays,
-    clampIsoDate,
-    makeMonthTicks,
-    parseIsoDate,
-    percentageBetween
-  } from '$lib/data/date';
+  import { axisTicks, barBox, barDescription, createChartDrag, labelNudge } from '$lib/data/gantt';
+  import { emphasizedStage, initialInspection, inspectedBar, inspectionReducer, sameBar, togglePinned, type InspectionEvent } from '$lib/data/gantt-inspection';
+  import { formatDate, addDays, clampIsoDate, percentageBetween } from '$lib/data/date';
   import { contractCode, lineColors, lineLabels, manufacturerShortLabels } from '$lib/data/presentation';
   import { stageColors, timelineStageDefinitions } from '$lib/data/lifecycle';
   import type { DateBounds, DatedTrainset, StageId, TimelineSegment } from '$lib/data/types';
@@ -75,78 +67,68 @@
   let pinnedStage = $state<StageId | null>(null);
   let previewStage = $state<StageId | null>(null);
   let highlightedStageId = $derived(emphasizedStage(pinnedStage, previewStage));
-  type Inspection = { trainId: string; segmentId: string; origin: HTMLElement };
-  let pinnedInspection = $state<Inspection | null>(null);
-  let previewInspection = $state<Inspection | null>(null);
-  let inspected = $derived(pinnedInspection ?? previewInspection);
+  // Which bar's details are showing: rules in gantt-inspection.ts; the DOM side (timers, focus) is here.
+  type Bar = { trainId: string; segmentId: string; origin: HTMLElement };
+  let inspection = $state(initialInspection<Bar>());
+  const send = (event: InspectionEvent<Bar>) => { inspection = inspectionReducer(inspection, event); };
+  let inspected = $derived(inspectedBar(inspection));
   let inspectedTrain = $derived(trainsets.find((t) => t.id === inspected?.trainId));
   let inspectedSegment = $derived(inspectedTrain?.timelineSegments.find((s) => s.id === inspected?.segmentId));
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
-  let suppressFocus = false;
 
   $effect(() => {
     const domain = `${bounds.start}:${bounds.end}`;
     void domain;
     isPointerInside = false;
     hoverDate = '';
-    previewInspection = null;
+    // untrack: these effects react to the range and the trains, not to the inspection they update.
+    untrack(() => send({ type: 'leave' }));
   });
   $effect(() => {
-    if (pinnedInspection && !trainsets.some((t) => t.id === pinnedInspection!.trainId && t.timelineSegments.some((s) => s.id === pinnedInspection!.segmentId))) pinnedInspection = null;
-    if (previewInspection && !trainsets.some((t) => t.id === previewInspection!.trainId)) previewInspection = null;
+    const bars = trainsets.flatMap((t) => t.timelineSegments.map((s) => ({ trainId: t.id, segmentId: s.id })));
+    untrack(() => send({ type: 'prune', bars }));
   });
   onDestroy(() => clearTimeout(leaveTimer));
 
   function keepPreview() { clearTimeout(leaveTimer); }
+  /** A short grace period, so moving from a bar onto its popover doesn't close it. */
   function leavePreview() {
     clearTimeout(leaveTimer);
-    leaveTimer = setTimeout(() => { previewInspection = null; }, 180);
+    leaveTimer = setTimeout(() => send({ type: 'leave' }), 180);
   }
   function inspect(event: Event, trainId: string, segmentId: string, pin = false) {
-    if (!pin && event instanceof PointerEvent && event.pointerType !== 'mouse') return;
-    if (!pin && event.type === 'focus' && suppressFocus) { suppressFocus = false; return; }
     keepPreview();
-    const element = event.currentTarget as HTMLElement;
-    const next = { trainId, segmentId, origin: element };
-    if (pin) {
-      pinnedInspection = pinnedInspection?.trainId === trainId && pinnedInspection.segmentId === segmentId ? null : next;
-      previewInspection = null;
-      if (pinnedInspection && event instanceof MouseEvent && event.detail === 0) void tick().then(() => document.querySelector<HTMLButtonElement>('.interval-preview .preview-close')?.focus());
-    } else if (!pinnedInspection) previewInspection = next;
+    const bar = { trainId, segmentId, origin: event.currentTarget as HTMLElement };
+    if (!pin) {
+      const via = event.type === 'focus' ? 'focus' : event instanceof PointerEvent ? (event.pointerType as 'mouse' | 'touch' | 'pen') : 'mouse';
+      send({ type: 'enter', bar, via });
+      return;
+    }
+    send({ type: 'click', bar });
+    // Opened from the keyboard: move focus into the popover so it can be read and closed.
+    if (sameBar(inspection.pinned, bar) && event instanceof MouseEvent && event.detail === 0) void tick().then(() => document.querySelector<HTMLButtonElement>('.interval-preview .preview-close')?.focus());
   }
   function dismissInspection() {
     const element = inspected?.origin;
-    pinnedInspection = null;
-    previewInspection = null;
+    const refocus = Boolean(element?.isConnected && element !== document.activeElement);
+    send({ type: 'dismiss', refocus });
     keepPreview();
-    if (element?.isConnected && element !== document.activeElement) { suppressFocus = true; element.focus({ preventScroll: true }); }
+    if (refocus) element!.focus({ preventScroll: true });
   }
   function openInspectedTrain() {
     if (!inspected) return;
     const { trainId, origin } = inspected;
-    pinnedInspection = null;
-    previewInspection = null;
+    send({ type: 'open' });
     onSelect(trainId, origin);
   }
 
-  let ticks = $derived(makeMonthTicks(bounds.start, bounds.end));
-  let tickCapacity = $derived(Math.max(2, Math.floor((canvasWidth - labelColumnWidth - 2 * canvasSidePadding - 2 * plotSidePadding) / 64)));
-  let tickStride = $derived(Math.max(1, Math.ceil((ticks.length - 1) / (tickCapacity - 1))));
-  let visibleTicks = $derived(
-    ticks.filter((_, index) => index === 0 || index === ticks.length - 1 || (index % tickStride === 0 && ticks.length - 1 - index >= tickStride * 0.6))
-  );
+  let plotInset = $derived(canvasSidePadding + plotSidePadding);
+  let visibleTicks = $derived(axisTicks(bounds, canvasWidth - labelColumnWidth - 2 * plotInset));
   let cursorLeft = $derived(percentageBetween(selectedDate, bounds.start, bounds.end));
   let cursorVisible = $derived(selectedDate >= bounds.start && selectedDate <= bounds.end);
-
-  function clamp(value: number, min: number, max: number): number {
-    return Math.min(Math.max(value, min), max);
-  }
-
-  function dateLabelOffset(percent: number, width: number): number {
-    const inset = canvasSidePadding + plotSidePadding;
-    const center = inset + labelColumnWidth + (canvasWidth - labelColumnWidth - 2 * inset) * percent / 100;
-    return clamp(center, width / 2 + 8, canvasWidth - width / 2 - 8) - center;
-  }
+  const dateLabelOffset = (percent: number, width: number) => labelNudge(percent, width, { width: canvasWidth, labelColumn: labelColumnWidth, inset: plotInset });
+  // Trains per line, for the group headers.
+  let lineCounts = $derived(trainsets.reduce((m, t) => m.set(t.displayLine, (m.get(t.displayLine) ?? 0) + 1), new Map<string, number>()));
 
   function stageStyle(stageId: StageId): string {
     const stageColor = stageColors[stageId];
@@ -154,47 +136,16 @@
   }
 
   function segmentStyle(segment: TimelineSegment): string {
-    const left = percentageBetween(segment.start, bounds.start, bounds.end);
-    const right = percentageBetween(segment.end, bounds.start, bounds.end);
-    // Keep minimum-width intervals inside their recorded or chart-boundary end.
-    return `right: ${100 - right}%; width: ${Math.max(right - left, 0.7)}%; ${stageStyle(segment.stageId)}`;
-  }
-
-  function segmentTitle(trainset: DatedTrainset, segment: TimelineSegment): string {
-    const sourceCount = segment.sourceMilestones.reduce(
-      (count, milestone) => count + milestone.sources.length,
-      0
-    );
-
-    return `${trainset.trainsetNumber} - ${segment.label}. Plotted interval: ${formatDate(segment.start)} to ${formatDate(
-      segment.end
-    )} (${referenceCount(sourceCount)}). Recorded dates: ${segment.sourceMilestones.map((m) => `${m.label}: ${milestoneDateLabel(m)}`).join('; ')}${segment.derived ? '. Interval extends to the chart boundary or an illustrative end, not a recorded event.' : ''}`;
-  }
-
-  function formatTick(date: string): string {
-    return new Intl.DateTimeFormat('en', {
-      month: 'short',
-      year: '2-digit',
-      timeZone: 'UTC'
-    }).format(parseIsoDate(date));
+    const { right, width } = barBox(segment, bounds);
+    return `right: ${right}%; width: ${width}%; ${stageStyle(segment.stageId)}`;
   }
 
   function readPointer(event: PointerEvent): { percent: number; date: string } {
     const rect = canvasElement?.querySelector('.axis-plot')?.getBoundingClientRect();
-    if (!rect) {
-      return { percent: cursorLeft, date: selectedDate };
-    }
-
-    const trackLeft = rect.left;
-    const trackWidth = Math.max(1, rect.width);
-    const x = clamp(event.clientX - trackLeft, 0, trackWidth);
-    const ratio = x / trackWidth;
+    if (!rect) return { percent: cursorLeft, date: selectedDate };
+    const ratio = (event.clientX - rect.left) / Math.max(1, rect.width);
     const date = (drag ?? createChartDrag(bounds, maxDate)).dateAtRatio(ratio);
-
-    return {
-      percent: percentageBetween(date, bounds.start, bounds.end),
-      date
-    };
+    return { percent: percentageBetween(date, bounds.start, bounds.end), date };
   }
 
   function updateHover(event: PointerEvent, commitDate: boolean) {
@@ -319,8 +270,8 @@
         <div class="axis-track">
           <div class="axis-plot">
             {#each visibleTicks as tick}
-              <span class="tick" style={`left: ${percentageBetween(tick, bounds.start, bounds.end)}%`}>
-                {formatTick(tick)}
+              <span class="tick" style={`left: ${tick.left}%`}>
+                {tick.label}
               </span>
             {/each}
           </div>
@@ -343,7 +294,7 @@
       <div class="timeline-rows">
         {#each trainsets as trainset, index (trainset.id)}
           {#if index === 0 || trainsets[index - 1].displayLine !== trainset.displayLine}
-            {@const count = trainsets.filter((t) => t.displayLine === trainset.displayLine).length}
+            {@const count = lineCounts.get(trainset.displayLine) ?? 0}
             <div class="group-row" style={`--line-color: ${lineColors[trainset.displayLine] ?? '#6f786f'}`}>
               <span class="group-name">{lineLabels[trainset.displayLine] ?? trainset.displayLine}</span>
               <span class="group-meta tnum">{count} train{count === 1 ? '' : 's'}</span>
@@ -390,8 +341,8 @@
                       class={`segment stage-${segment.stageId}`}
                       id={`chart-interval-${trainset.id}-${segment.id}`}
                       style={segmentStyle(segment)}
-                      aria-label={segmentTitle(trainset, segment)}
-                      aria-pressed={pinnedInspection?.trainId === trainset.id && pinnedInspection.segmentId === segment.id}
+                      aria-label={barDescription(trainset, segment)}
+                      aria-pressed={sameBar(inspection.pinned, { trainId: trainset.id, segmentId: segment.id })}
                       type="button"
                       onblur={leavePreview}
                       onfocus={(event) => inspect(event, trainset.id, segment.id)}
@@ -412,7 +363,7 @@
       </div>
     </div>
   </div>
-  {#if inspected && inspectedTrain && inspectedSegment}<IntervalPreview trainset={inspectedTrain} segment={inspectedSegment} pinned={Boolean(pinnedInspection)} anchor={inspected.origin} onClose={dismissInspection} onOpen={openInspectedTrain} onEnter={keepPreview} onLeave={leavePreview} />{/if}
+  {#if inspected && inspectedTrain && inspectedSegment}<IntervalPreview trainset={inspectedTrain} segment={inspectedSegment} pinned={Boolean(inspection.pinned)} anchor={inspected.origin} onClose={dismissInspection} onOpen={openInspectedTrain} onEnter={keepPreview} onLeave={leavePreview} />{/if}
 </section>
 
 <style>
