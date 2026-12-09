@@ -5,7 +5,8 @@
   import PromiseBoard from './PromiseBoard.svelte';
   import NetworkMap from '$lib/components/NetworkMap.svelte';
   import IndiaRoute from './IndiaRoute.svelte';
-  import { monthLabel, yearFraction, type SpeedScale, type Tile } from '$lib/data/stats';
+  import { monthLabel, yearFraction } from '$lib/data/date';
+  import type { SpeedScale, Tile } from '$lib/data/stats';
 
   let { tile }: { tile: Tile } = $props();
 

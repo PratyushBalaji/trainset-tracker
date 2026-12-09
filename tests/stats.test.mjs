@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadModule } from './helpers/load-module.mjs';
 
-const { buildStats } = await import(loadModule(new URL('../src/lib/data/stats.ts', import.meta.url)));
+const { buildStats } = await import(loadModule(new URL('../src/lib/data/stats/index.ts', import.meta.url)));
 const { todayIsoDate } = await import(loadModule(new URL('../src/lib/data/date.ts', import.meta.url)));
 const stats = buildStats(todayIsoDate());
 
@@ -19,7 +19,7 @@ const EXPECTED = {
 };
 
 test('every Stats chapter and tile still builds from the current data', () => {
-  assert.deepEqual(Object.fromEntries(stats.chapters.map((c) => [c.id, c.tiles.map((t) => t.id)])), EXPECTED, 'A stats tile stopped building or moved; see src/lib/data/stats.ts.');
+  assert.deepEqual(Object.fromEntries(stats.chapters.map((c) => [c.id, c.tiles.map((t) => t.id)])), EXPECTED, 'A stats tile stopped building or moved; see src/lib/data/stats/.');
   assert.equal(new Set(tiles.map((t) => t.id)).size, tiles.length, 'tile ids must be unique (they are share links)');
 });
 
@@ -34,7 +34,7 @@ test('stats text has no broken numbers', () => {
 test('the ORR map tile still carries its reviewed length', () => {
   const slip = tiles.find((t) => t.id === 'furthest-slip');
   assert.equal(slip.viz.type, 'map');
-  assert.equal(slip.viz.label, '19.75 km', 'The Phase 2A length reading stopped matching lines.json; see segmentLengths in stats.ts.');
+  assert.equal(slip.viz.label, '19.75 km', 'The Phase 2A length reading stopped matching lines.json; see segmentLengths in stats/deadlines.ts.');
 });
 
 test('durations ignore inferred dates and stay plausible', () => {

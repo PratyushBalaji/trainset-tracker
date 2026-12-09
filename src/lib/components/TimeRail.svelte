@@ -1,7 +1,7 @@
 <script lang="ts">
   import { daysBetween, formatDate } from '$lib/data/date';
   import { stageColors } from '$lib/data/lifecycle';
-  import type { HistoryEntry } from '$lib/data/line-timeline';
+  import { entryDate, entryPhase, type HistoryEntry } from '$lib/data/line-timeline';
   import type { DelayStory } from '$lib/data/delay-story';
 
   let { entries, story, visibleIds, color, compact = false, onJump }: {
@@ -12,8 +12,7 @@
   const width = $derived(compact ? 44 : 168);
   const axis = $derived(compact ? 28 : 62);
   const pad = 14;
-  const dateOf = (entry: HistoryEntry) => entry.date ?? `${entry.sortDate}-01`;
-  const dated = $derived(entries.map((entry) => ({ entry, date: dateOf(entry) })));
+  const dated = $derived(entries.map((entry) => ({ entry, date: entryDate(entry) })));
   const start = $derived(dated[0]?.date ?? '2000-01-01');
   const end = $derived(dated.at(-1)?.date ?? start);
   // Two-part scale: years before the first reported opening target are compressed so the
@@ -52,10 +51,6 @@
   });
   const halfYears = $derived(focusStart ? years.filter((year) => `${year}-07-01` > focusStart! && `${year}-07-01` < end).map((year) => y(`${year}-07-01`)) : []);
 
-  const phaseOf = (entry: HistoryEntry) => {
-    const key = entry.groups?.[0]?.milestone.key;
-    return key === 'revenue_induction' ? 'service' : key === 'factory_dispatch' || key === 'depot_arrival' ? 'dispatch' : 'testing';
-  };
 
   const windowBox = $derived.by(() => {
     const visible = dated.filter(({ entry }) => visibleIds.includes(entry.id));
@@ -116,7 +111,7 @@
 
     {#each dated as { entry, date } (entry.id)}
       {#if entry.kind === 'train'}
-        <line class="train-tick" x1={axis - (compact ? 6 : 14)} x2={axis - (compact ? 2 : 4)} y1={y(date)} y2={y(date)} style={`stroke: ${stageColors[phaseOf(entry)].color}`} />
+        <line class="train-tick" x1={axis - (compact ? 6 : 14)} x2={axis - (compact ? 2 : 4)} y1={y(date)} y2={y(date)} style={`stroke: ${stageColors[entryPhase(entry)].color}`} />
       {:else if entry.kind === 'line'}
         <circle class="line-dot" class:visible={visibleIds.includes(entry.id)} cx={axis} cy={y(date)} r={compact ? 2 : 3} />
       {/if}

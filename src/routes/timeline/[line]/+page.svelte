@@ -10,9 +10,9 @@
   import { lineColors, lineDesigns, lineLabels, lineOrder, trainDesignLabels } from '$lib/data/presentation';
   import { resolvedTrainsets } from '$lib/data/resolve';
   import { formatDate, todayIsoDate } from '$lib/data/date';
-  import { buildLineTimeline } from '$lib/data/line-timeline';
+  import { buildLineTimeline, timelineGaps } from '$lib/data/line-timeline';
   import { visibleMilestones } from '$lib/data/timeline-curation';
-  import { buildDelayStory, monthsBetween, timelineGaps } from '$lib/data/delay-story';
+  import { lineDelayStory } from '$lib/data/delay-story';
 
   let { data }: { data: PageData } = $props();
   export const snapshot: Snapshot<string[]> = {
@@ -23,7 +23,7 @@
   // The feed shows recorded events only; the generated "current date" entry is left out.
   // Recorded events only (no generated current-date entry), minus entries curated off long histories.
   let entries = $derived(buildLineTimeline(visibleMilestones(data.lineId, data.line.milestones), resolvedTrainsets, data.lineId, today).filter((entry) => entry.kind !== 'today'));
-  let story = $derived(buildDelayStory(data.lineId, data.line.milestones, today));
+  let story = $derived(lineDelayStory(data.lineId, today));
   let gaps = $derived(timelineGaps(entries));
   let atTop = $state(true);
   let visibleIds = $state<string[]>([]);
@@ -111,7 +111,7 @@
             <dl class="scorecard" class:stacked={story.sections.length > 1 && i < story.sections.length - 1} style={`--cols: ${section.opening ? 2 + (i === 0 ? story.spans.length : 0) : section.current ? 3 : 2}`}>
               {#if section.opening && section.earliest}
                 <div class="stat alarm"><dt>Opening targets missed</dt><dd><strong>{section.missed}</strong><span>of {section.targets.length} recorded</span></dd></div>
-                <div class="stat"><dt>Late against first recorded target</dt><dd><strong>{monthsBetween(section.earliest.target, section.opening.date)} mo</strong><span>{section.earliest.label} target → opened {formatDate(section.opening.date)}</span></dd></div>
+                <div class="stat"><dt>Late against first recorded target</dt><dd><strong>{section.monthsLate} mo</strong><span>{section.earliest.label} target → opened {formatDate(section.opening.date)}</span></dd></div>
                 {#if i === 0}
                   {#each story.spans as span}
                     <div class="stat"><dt>{span.label}</dt><dd><strong>{span.months} mo</strong><span>{formatDate(span.from)} → {formatDate(span.to)}</span></dd></div>

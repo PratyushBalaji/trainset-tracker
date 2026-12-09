@@ -2,15 +2,12 @@
   import { ChevronDown } from '@lucide/svelte';
   import TrainIcon from './TrainIcon.svelte';
   import { formatDate } from '$lib/data/date';
-  import { lineColors, lineShortLabels, manufacturerShortLabels } from '$lib/data/presentation';
+  import { joinList, lineColors, lineShortLabels, manufacturerShortLabels } from '$lib/data/presentation';
   import { formatMoney, type ContractSummary } from '$lib/data/contracts';
 
   let { contracts }: { contracts: ContractSummary[] } = $props();
 
-  const lineList = (lines: string[]) => {
-    const names = lines.map((l) => lineShortLabels[l] ?? l);
-    return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names.at(-1)}` : (names[0] ?? '');
-  };
+  const lineList = (lines: string[]) => joinList(lines.map((l) => lineShortLabels[l] ?? l), '&');
   const summary = (c: ContractSummary) => {
     if (c.description) return `${c.description} · ${lineList(c.lines)}`;
     const topUps = c.variations.length ? `, plus ${c.variations.length} top-up order${c.variations.length > 1 ? 's' : ''}` : '';

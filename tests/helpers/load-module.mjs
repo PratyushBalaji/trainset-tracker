@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -18,7 +18,8 @@ export function loadModule(path) {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
     }).outputText.replace(/from\s+(['"])(\.{1,2}\/[^'"]+)\1/g, (_, q, spec) => {
       const base = resolve(dirname(file), spec);
-      const target = [base, `${base}.ts`, `${base}.svelte.ts`].find((p) => existsSync(p) && !p.endsWith('/'));
+      // A file first, then a folder's index.ts (e.g. ./stats → ./stats/index.ts).
+      const target = [`${base}.ts`, `${base}.svelte.ts`, base, `${base}/index.ts`].find((p) => existsSync(p) && statSync(p).isFile());
       if (!target) throw new Error(`Cannot resolve ${spec} from ${file}`);
       return `from ${JSON.stringify(loadModule(target))}`;
     });

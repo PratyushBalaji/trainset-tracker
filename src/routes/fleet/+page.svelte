@@ -6,13 +6,13 @@
   import CoverageNote from '$lib/components/CoverageNote.svelte';
   import TrainsetCard from '$lib/components/TrainsetCard.svelte';
   import TrainsetDetail from '$lib/components/TrainsetDetail.svelte';
-  import { lineColors, lineLabels, lineOrder, manufacturerCodes } from '$lib/data/presentation';
+  import { contractCode, lineColors, lineLabels, lineOrder, manufacturerCodes } from '$lib/data/presentation';
   import { dataset, decorateTrainsetForDate } from '$lib/data/resolve';
   import { formatDate } from '$lib/data/date';
+  import { contractProgress } from '$lib/data/contract-progress';
   import { tracker, trackerToday } from '$lib/tracker-state.svelte';
   import type { DatedTrainset } from '$lib/data/types';
 
-  const contractCode = (id: string) => id.replace('bmrcl-', '').toUpperCase();
   let selectedId = $state<string | null>(null);
   let mobile = $state(false);
   // The sticky toolbar's height (it grows when the filter notice shows), so the detail panel sits just under it.
@@ -34,6 +34,7 @@
     return () => { query.removeEventListener('change', update); observer.disconnect(); };
   });
 
+  const contracts = contractProgress(trackerToday);
   // Fleet is always today's status; going back in time is Lifecycle's job.
   let dated = $derived(tracker.fleet.map((t) => decorateTrainsetForDate(t, trackerToday)));
   let counts = $derived(dated.reduce((acc, t) => { acc[t.currentStage.id] = (acc[t.currentStage.id] ?? 0) + 1; return acc; }, {} as Record<string, number>));
@@ -50,12 +51,10 @@
         return `${family} · ${makers}`;
       });
       // Orders placed for this line whose trains haven't arrived yet (a top-up naming the line).
-      for (const [id, c] of Object.entries(dataset.contracts)) {
-        if (byContract.has(id)) continue;
-        const ordered = (c.variations ?? []).filter((v) => v.intended_line === line).reduce((sum, v) => sum + (v.additional_trainsets ?? 0), 0);
-        if (!ordered) continue;
-        const signalling = dataset.rolling_stock[c.rolling_stock[0]]?.signalling ?? '';
-        segments.push(`${contractCode(id)} ${signalling} · ${manufacturerCodes[c.awardee] ?? c.awardee}`);
+      for (const p of contracts) {
+        if (byContract.has(p.id) || !p.topUps[line]) continue;
+        const signalling = dataset.rolling_stock[p.contract.rolling_stock[0]]?.signalling ?? '';
+        segments.push(`${p.code} ${signalling} · ${manufacturerCodes[p.contract.awardee] ?? p.contract.awardee}`);
       }
       const families = segments;
       const summary = [stage('service') && `${stage('service')} in service`, stage('testing') && `${stage('testing')} testing`, stage('dispatch') && `${stage('dispatch')} in transit`].filter(Boolean).join(' · ') || 'Not yet delivered';

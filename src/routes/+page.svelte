@@ -5,8 +5,8 @@
   import NetworkMap from '$lib/components/NetworkMap.svelte';
   import TrainIcon from '$lib/components/TrainIcon.svelte';
   import { decorateTrainsetForDate, resolvedTrainsets } from '$lib/data/resolve';
-  import { pendingOn, trackedContractsLabel, untrackedFleet } from '$lib/data/coverage';
-  import { lines } from '$lib/data/lines';
+  import { trackedContractsLabel, untrackedFleet } from '$lib/data/coverage';
+  import { pendingOn } from '$lib/data/contract-progress';
   import { buildStories } from '$lib/data/stories';
   import StoryCarousel from '$lib/components/StoryCarousel.svelte';
   import ContractsCard from '$lib/components/ContractsCard.svelte';

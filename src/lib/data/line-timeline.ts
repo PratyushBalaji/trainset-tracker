@@ -1,4 +1,4 @@
-import { formatDate } from './date';
+import { daysBetween, formatDate } from './date';
 import { dateQualification, milestoneDateLabel } from './evidence';
 import type { LineMilestone } from './line-types';
 import type { ResolvedMilestone, ResolvedTrainset } from './types';
@@ -61,6 +61,26 @@ export function historyDateLabel(milestone: LineMilestone): string {
   if (milestone.date_basis === 'reported_on') return `Reported on ${label}`;
   if (milestone.date_basis === 'derived') return `${label} (derived)`;
   return label;
+}
+
+/** The entry's date, or the first of its month for month-only records. */
+export const entryDate = (entry: HistoryEntry) => entry.date ?? `${entry.sortDate}-01`;
+
+/** Timeline colour phase of a train event. A depot arrival reads as part of delivery here (on the
+ * Gantt it starts testing), so this is deliberately not lifecycle's milestone-to-stage mapping. */
+export function entryPhase(entry: HistoryEntry): 'dispatch' | 'testing' | 'service' {
+  const key = entry.groups?.[0]?.milestone.key;
+  return key === 'revenue_induction' ? 'service' : key === 'factory_dispatch' || key === 'depot_arrival' ? 'dispatch' : 'testing';
+}
+
+/** Days of silence after each entry, keyed by entry id, for gaps of at least `minDays`. */
+export function timelineGaps(entries: HistoryEntry[], minDays = 120): Record<string, number> {
+  const gaps: Record<string, number> = {};
+  for (let i = 0; i < entries.length - 1; i++) {
+    const days = daysBetween(entryDate(entries[i]), entryDate(entries[i + 1]));
+    if (days >= minDays) gaps[entries[i].id] = days;
+  }
+  return gaps;
 }
 
 export function buildLineTimeline(

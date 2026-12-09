@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import { todayIsoDate } from '$lib/data/date';
 import { lineOrder } from '$lib/data/presentation';
 import { decorateTrainsetForDate, resolvedTrainsets } from '$lib/data/resolve';
-import { pendingOn, untrackedFleet } from '$lib/data/coverage';
+import { untrackedFleet } from '$lib/data/coverage';
+import { pendingOn } from '$lib/data/contract-progress';
 
 // A static file built at deploy time, so other sites (e.g. a portfolio's build) can read the same
 // numbers as the home page's "Fleet today" panel. It updates whenever the tracker redeploys.

@@ -1,6 +1,6 @@
-import { daysBetween } from './date';
+import { daysBetween, DAYS_PER_MONTH, monthsBetween } from './date';
+import { lines } from './lines';
 import type { LineMilestone } from './line-types';
-import type { HistoryEntry } from './line-timeline';
 import { reviewedLineStories, type ReviewedTarget, type TargetKind } from './reviewed-targets';
 
 export type TargetOutcome = 'missed' | 'met' | 'held' | 'not-taken' | 'pending' | 'superseded';
@@ -40,6 +40,8 @@ export interface SectionStory {
   earliest?: OpeningTarget;
   /** Latest target for a section that has not opened yet. */
   current?: OpeningTarget;
+  /** Months from the earliest target to the opening, once opened. */
+  monthsLate?: number;
 }
 
 export interface DelayStory {
@@ -54,14 +56,8 @@ export interface DelayStory {
 
 const isoOf = (m: LineMilestone) => m.date ?? (m.period ? `${m.period}-01` : undefined);
 
-export function monthsBetween(from: string, to: string): number {
-  const [fy, fm] = from.split('-').map(Number);
-  const [ty, tm] = to.split('-').map(Number);
-  return (ty - fy) * 12 + (tm - fm);
-}
-
 export function durationLabel(days: number): string {
-  const months = Math.round(days / 30.44);
+  const months = Math.round(days / DAYS_PER_MONTH);
   if (months < 1) return `${days} days`;
   if (months < 12) return `${months} month${months === 1 ? '' : 's'}`;
   const years = Math.floor(months / 12);
@@ -137,6 +133,8 @@ export function buildDelayStory(lineId: string, milestones: LineMilestone[], tod
         of: reviewed.length
       });
     });
+    // An option (a partial-opening proposal) is not a promise for the whole section.
+    const earliest = targets.find((t) => t.kind !== 'option') ?? targets[0];
     return {
       id: def.id,
       label: def.label,
@@ -145,9 +143,9 @@ export function buildDelayStory(lineId: string, milestones: LineMilestone[], tod
       targets,
       missed: targets.filter((t) => t.outcome === 'missed').length,
       changes: countTargetChanges(reviewed),
-      // An option (a partial-opening proposal) is not a promise for the whole section.
-      earliest: targets.find((t) => t.kind !== 'option') ?? targets[0],
-      current: opening || targets.at(-1)?.outcome === 'missed' ? undefined : targets.at(-1)
+      earliest,
+      current: opening || targets.at(-1)?.outcome === 'missed' ? undefined : targets.at(-1),
+      monthsLate: opening && earliest ? monthsBetween(earliest.target, opening.date) : undefined
     };
   });
 
@@ -163,13 +161,31 @@ export function buildDelayStory(lineId: string, milestones: LineMilestone[], tod
   return { targets: sections.flatMap((x) => x.targets), sections, opening: first?.opening, missed: first?.missed ?? 0, earliest: first?.earliest, spans };
 }
 
-/** Days of silence after each entry, keyed by entry id, for gaps of at least `minDays`. */
-export function timelineGaps(entries: HistoryEntry[], minDays = 120): Record<string, number> {
-  const gaps: Record<string, number> = {};
-  const dateOf = (entry: HistoryEntry) => entry.date ?? `${entry.sortDate}-01`;
-  for (let i = 0; i < entries.length - 1; i++) {
-    const days = daysBetween(dateOf(entries[i]), dateOf(entries[i + 1]));
-    if (days >= minDays) gaps[entries[i].id] = days;
+const storyCache = new Map<string, DelayStory | null>();
+/** A line's story from lines.json, built once per line and date. Null when no reviewed mapping applies. */
+export function lineDelayStory(lineId: string, today: string): DelayStory | null {
+  const key = `${lineId}|${today}`;
+  if (!storyCache.has(key)) storyCache.set(key, buildDelayStory(lineId, lines[lineId]?.milestones ?? [], today));
+  return storyCache.get(key)!;
+}
+
+/** A target label without its trailing source note: "Dec 2022 (DPR)" → "Dec 2022". */
+export const plainTargetLabel = (label: string) => label.replace(/ \(.*\)$/, '');
+
+/** Outcome in a sentence, for the timeline: "Missed by 3 months", "Option not taken". */
+export function outcomeText(t: OpeningTarget): string {
+  if (t.outcome === 'missed') {
+    if (t.monthsLate === 0 && t.daysLate !== undefined) return `Missed by ${t.daysLate} day${t.daysLate === 1 ? '' : 's'}`;
+    return t.monthsLate !== undefined ? `Missed by ${t.monthsLate} month${t.monthsLate === 1 ? '' : 's'}` : 'Passed, not open yet';
   }
-  return gaps;
+  return { met: 'Met', held: 'Held', 'not-taken': 'Option not taken', superseded: 'Pushed back', pending: 'Current target' }[t.outcome];
+}
+
+/** Outcome as a short note beside a date in a list: "+3 mo", "+5 d", "met", "not taken". */
+export function outcomeNote(t: OpeningTarget): string {
+  if (t.outcome === 'missed') {
+    if (t.monthsLate === undefined) return 'missed';
+    return t.monthsLate === 0 && t.daysLate !== undefined ? `+${t.daysLate} d` : `+${t.monthsLate} mo`;
+  }
+  return t.outcome === 'not-taken' ? 'not taken' : t.outcome;
 }

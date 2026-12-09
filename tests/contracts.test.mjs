@@ -1,24 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import { loadModule } from './helpers/load-module.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const data = readJson('../trainsets.json');
-const url = (code) => `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
-const resolveModule = url(`export const dataset = ${JSON.stringify(data)}; export const resolvedTrainsets = []; export const decorateTrainsetForDate = t => t;`);
-const coverageModule = url(ts.transpileModule(readFileSync(new URL('../src/lib/data/coverage.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext }
-}).outputText.replace("'./resolve'", JSON.stringify(resolveModule)));
-const { orderedTrainsets, orderForFilters, contractScopes, pendingOn } = await import(coverageModule);
-const source = ts.transpileModule(readFileSync(new URL('../src/lib/data/contracts.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext }
-}).outputText
-  .replace("'./date'", JSON.stringify(url(`export const todayIsoDate = () => '2026-11-22';`)))
-  .replace("'./coverage'", JSON.stringify(coverageModule))
-  .replace("'./presentation'", JSON.stringify(url(`export const lineOrder = ['purple','green','yellow','pink','blue']; export const rollingStockDesign = {};`)))
-  .replace("'./resolve'", JSON.stringify(resolveModule));
-const { contractSummaries } = await import(url(source));
+const load = (file) => loadModule(new URL(file, import.meta.url));
+const { orderedTrainsets, orderForFilters, contractProgress, pendingOn, isDelivered, isShipped } = await import(load('../src/lib/data/contract-progress.ts'));
+const { contractSummaries } = await import(load('../src/lib/data/contracts.ts'));
+const { resolvedTrainsets } = await import(load('../src/lib/data/resolve.ts'));
+const contractScopes = contractProgress('2026-11-22');
 
 const allLines = ['yellow', 'green', 'purple', 'pink', 'blue'];
 const allMakers = ['BEML', 'CRRC Nanjing Puzhen', 'Titagarh Rail Systems'];
@@ -70,6 +61,7 @@ test('allocation rows reconcile with each base order and variation without chang
       total += variation.additional_trainsets;
     }
     assert.equal(total, scope.ordered);
+    assert.equal(base, scope.baseOrder);
     assert.equal(contract.allocation_changes, undefined);
   }
 });
@@ -85,12 +77,38 @@ test('catalogue renders legacy augmentation separately without inflating tracked
   assert.equal(legacy.dates[0].date, '2017-03-25');
   assert.equal(contracts.filter((c) => c.tracked).reduce((sum, c) => sum + c.ordered, 0), 102);
   assert.equal(orderedTrainsets, 102);
-  assert.equal(pendingOn('2026-11-22'), 102); // No trainsets in this reader fixture.
   assert.deepEqual(contractScopes.map((c) => c.id), ['bmrcl-4rs-dm', 'bmrcl-5rs-dm']);
   for (const contract of contracts) {
     assert.ok(contract.description);
     assert.ok(contract.contractPeriod);
     assert.ok(contract.sources.length);
     for (const source of contract.sources) assert.equal(new URL(source).protocol, 'https:');
+  }
+});
+
+test('delivered means reached the depot; pending means not yet shipped', () => {
+  const date = '2026-11-22';
+  const shipped = resolvedTrainsets.filter((t) => isShipped(t, date)).length;
+  assert.equal(pendingOn(date), 102 - shipped);
+  for (const p of contractProgress(date)) {
+    const own = resolvedTrainsets.filter((t) => t.contractId === p.id);
+    assert.equal(p.deliveries.length, own.filter((t) => isDelivered(t, date)).length, p.code);
+    assert.ok(p.deliveries.every((d, i) => i === 0 || p.deliveries[i - 1].date <= d.date), `${p.code} deliveries oldest first`);
+    assert.equal(p.perLine.reduce((n, l) => n + l.delivered, 0), p.deliveries.length, `${p.code} per-line split adds up`);
+    // A train counted as delivered has also shipped, so the two figures can't overlap.
+    assert.ok(own.filter((t) => isDelivered(t, date)).every((t) => isShipped(t, date)));
+  }
+  const summaries = contractSummaries(date).filter((c) => c.tracked);
+  for (const s of summaries) assert.equal(s.delivered, contractProgress(date).find((p) => p.id === s.id).deliveries.length, 'Contracts card and contract progress agree');
+});
+
+test('projected finish extends the last delivery by the recent gap for each train left', () => {
+  for (const p of contractProgress('2026-11-22')) {
+    const left = p.baseOrder - p.deliveries.length;
+    if (left <= 0 || !p.recentGap) { assert.equal(p.projectedFinish, undefined); continue; }
+    const last = new Date(p.deliveries.at(-1).date + 'T00:00:00Z');
+    last.setUTCDate(last.getUTCDate() + left * p.recentGap);
+    assert.equal(p.projectedFinish, last.toISOString().slice(0, 10), p.code);
+    assert.ok(p.schedule?.due, `${p.code} keeps its reviewed delivery terms`);
   }
 });

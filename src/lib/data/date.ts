@@ -46,7 +46,7 @@ export function minIsoDate(...dates: string[]): string {
   return dates.sort(compareIsoDate)[0] ?? toIsoDate();
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** One site-wide format: 22 Nov 2026. */
 export function formatDate(date?: string): string {
@@ -54,6 +54,23 @@ export function formatDate(date?: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
+
+/** Month and year only: Nov 2026. */
+export const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+/** Calendar months from one date's month to another's (day of month ignored). */
+export function monthsBetween(from: string, to: string): number {
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+/** Average month length, for turning a day count into months. */
+export const DAYS_PER_MONTH = 30.44;
+export const toMonths = (days: number) => days / DAYS_PER_MONTH;
+
+/** Decimal year (2026.5 is about 1 Jul 2026), for placing dates on a continuous axis. */
+export const yearFraction = (iso: string) => Number(iso.slice(0, 4)) + (Number(iso.slice(5, 7)) - 1) / 12 + (Number(iso.slice(8, 10)) - 1) / 365;
 
 export function percentageBetween(date: string, start: string, end: string): number {
   const total = daysBetween(start, end);

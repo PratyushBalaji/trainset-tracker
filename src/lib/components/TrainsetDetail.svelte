@@ -2,7 +2,7 @@
   import { X } from '@lucide/svelte';
   import { milestoneDateLabel } from '$lib/data/evidence';
   import { daysBetween } from '$lib/data/date';
-  import { rollingStockDesign } from '$lib/data/presentation';
+  import { contractCode, rollingStockDesign } from '$lib/data/presentation';
   import TrainIcon from './TrainIcon.svelte';
   import SourceLinks from './SourceLinks.svelte';
   import { getMilestoneStage } from '$lib/data/lifecycle';
@@ -19,10 +19,10 @@
 
   let { trainset, asOf, chartHref, onClear }: Props = $props();
   const steps = [
-    { label: 'Dispatched', keys: ['factory_dispatch'], color: '#dfab06' },
-    { label: 'Delivered', keys: ['depot_arrival'], color: '#2f7fbd' },
-    { label: 'Mainline tests', keys: ['first_mainline_run', 'mainline_testing'], color: '#2f7fbd' },
-    { label: 'In service', keys: ['revenue_induction'], color: '#15884d' }
+    { label: 'Dispatched', keys: ['factory_dispatch'], color: stageColors.dispatch.color },
+    { label: 'Delivered', keys: ['depot_arrival'], color: stageColors.testing.color },
+    { label: 'Mainline tests', keys: ['first_mainline_run', 'mainline_testing'], color: stageColors.testing.color },
+    { label: 'In service', keys: ['revenue_induction'], color: stageColors.service.color }
   ];
   let stepState = $derived(steps.map((step) => {
     const milestone = trainset.milestones.find((m) => step.keys.includes(m.key));
@@ -45,7 +45,7 @@
   <header class="detail-header">
     {#if rollingStockDesign[trainset.rollingStockId]}<TrainIcon design={rollingStockDesign[trainset.rollingStockId]} variant="outline" size={64} color={lineColor} />{/if}
     <div class="title-block">
-      <p class="eyebrow">{trainset.lineSummary} · {trainset.contractId.replace('bmrcl-', '').toUpperCase()} · {trainset.manufacturer}</p>
+      <p class="eyebrow">{trainset.lineSummary} · {contractCode(trainset.contractId)} · {trainset.manufacturer}</p>
       <h2 class="tnum">{trainset.trainsetNumber}</h2>
     </div>
 

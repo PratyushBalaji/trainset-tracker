@@ -13,7 +13,7 @@
     parseIsoDate,
     percentageBetween
   } from '$lib/data/date';
-  import { lineColors, lineLabels, manufacturerShortLabels } from '$lib/data/presentation';
+  import { contractCode, lineColors, lineLabels, manufacturerShortLabels } from '$lib/data/presentation';
   import { stageColors, timelineStageDefinitions } from '$lib/data/lifecycle';
   import type { DateBounds, DatedTrainset, StageId, TimelineSegment } from '$lib/data/types';
 
@@ -360,7 +360,7 @@
                 onclick={(event) => selectTrainset(event, trainset.id)}
               >
                 <strong class="tnum">{trainset.trainsetNumber}</strong>
-                <small>{manufacturerShortLabels[trainset.manufacturer] ?? trainset.manufacturer}<span class="row-contract"> · {trainset.contractId.replace('bmrcl-', '').toUpperCase()}</span></small>
+                <small>{manufacturerShortLabels[trainset.manufacturer] ?? trainset.manufacturer}<span class="row-contract"> · {contractCode(trainset.contractId)}</span></small>
               </button>
 
               <button

@@ -208,7 +208,9 @@ test('line records have unique IDs, dates or periods, and usable citations', () 
   }
 });
 
-const { buildDelayStory, monthsBetween, timelineGaps } = await import(load('../src/lib/data/delay-story.ts'));
+const { buildDelayStory } = await import(load('../src/lib/data/delay-story.ts'));
+const { monthsBetween } = await import(load('../src/lib/data/date.ts'));
+const { timelineGaps } = await import(load('../src/lib/data/line-timeline.ts'));
 
 test('delay story counts missed opening targets only while reviewed target text still matches', () => {
   const lines = JSON.parse(readFileSync(new URL('../lines.json', import.meta.url), 'utf8'));

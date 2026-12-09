@@ -3,7 +3,6 @@
   import type { BoardRow } from '$lib/data/stats';
 
   let { rows }: { rows: BoardRow[] } = $props();
-  const clean = (s: string) => s.replace(/ \(.*\)$/, '');
 </script>
 
 <div class="board" role="table" aria-label="Sections not open yet: first promised date, current date and how often it moved">
@@ -12,8 +11,8 @@
     <div class="br" role="row" style={`--c: ${lineColors[r.line]}`}>
       <span role="cell" class="dot" aria-label={`${lineShortLabels[r.line]} Line`}></span>
       <span role="cell" class="sec" title={r.section}>{r.section}</span>
-      <span role="cell"><s>{clean(r.first)}</s></span>
-      <span role="cell">{#if r.now}{clean(r.now)}{:else}<span class="none">No date</span>{/if}</span>
+      <span role="cell"><s>{r.first}</s></span>
+      <span role="cell">{#if r.now}{r.now}{:else}<span class="none">No date</span>{/if}</span>
       <span role="cell" class="moved">{r.moved}×</span>
     </div>
   {/each}

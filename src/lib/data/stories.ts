@@ -1,11 +1,11 @@
-// Home page story slides. Every figure is computed from trainsets.json / lines.json at build time;
-// readings of prose fields (contract delivery periods) are reviewed here and only apply while the
-// stored text still matches, like reviewed-targets.ts.
-import { addDays, daysBetween, formatDate } from './date';
-import { buildDelayStory, monthsBetween } from './delay-story';
+// Home page story slides. Every figure is computed from trainsets.json / lines.json at build time,
+// through the contract-progress and delay-story modules; this file only picks and words them.
+import { daysBetween, formatDate, monthLabel, monthsBetween, toMonths } from './date';
+import { contractProgress, isDelivered } from './contract-progress';
+import { lineDelayStory, outcomeNote } from './delay-story';
 import { lines } from './lines';
 import { lineColors, lineShortLabels } from './presentation';
-import { dataset, resolvedTrainsets } from './resolve';
+import { resolvedTrainsets } from './resolve';
 import type { ResolvedTrainset } from './types';
 
 export type StoryTone = 'missed' | 'met' | 'muted' | 'current' | 'highlight';
@@ -25,20 +25,9 @@ export interface Story {
   visual: StoryVisual;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const mo = (n: number) => `${n} month${n === 1 ? '' : 's'}`;
 const dateOf = (t: ResolvedTrainset, key: string) => t.milestones.find((m) => m.key === key)?.date;
-const delivered = (t: ResolvedTrainset, today: string) => {
-  const d = dateOf(t, 'depot_arrival');
-  return d && d <= today ? d : undefined;
-};
-
-// Reviewed readings of contract delivery periods (prose in trainsets.json).
-export const deliveryReadings: Record<string, { matches: string; due?: (awarded: string) => string; window?: { from: string; to: string } }> = {
-  'bmrcl-4rs-dm': { matches: 'Original delivery period: 173 weeks; subsequently delayed', due: (awarded) => addDays(awarded, 173 * 7) },
-  'bmrcl-5rs-dm': { matches: 'Original base-order delivery schedule: June 2025–May 2027; comprehensive maintenance for up to 15 years', window: { from: '2025-06-01', to: '2027-05-31' } }
-};
+const delivered = (t: ResolvedTrainset, today: string) => (isDelivered(t, today) ? dateOf(t, 'depot_arrival') : undefined);
 
 // Lines whose carousel list ends with the inauguration and opening instead of each met date.
 const compactEnding = new Set(['pink']);
@@ -49,10 +38,10 @@ const spanPhrases: Record<string, string> = {
 };
 
 function deadlineStory(lineId: string, today: string): Story | null {
-  const story = buildDelayStory(lineId, lines[lineId]?.milestones ?? [], today);
+  const story = lineDelayStory(lineId, today);
   const first = story?.sections[0];
-  if (!story || !first?.opening || !first.earliest) return null;
-  const late = monthsBetween(first.earliest.target, first.opening.date);
+  if (!story || !first?.opening || first.monthsLate === undefined) return null;
+  const late = first.monthsLate;
   const multi = story.sections.length > 1;
   const later = story.sections.slice(1).find((s) => !s.opening && s.current);
   const name = lineShortLabels[lineId] ?? lineId;
@@ -65,7 +54,7 @@ function deadlineStory(lineId: string, today: string): Story | null {
     .filter((t) => !(compact && t.outcome === 'met'))
     .map((t) => ({
       label: t.label,
-      note: t.outcome === 'missed' ? (t.monthsLate === 0 ? `+${t.daysLate} d` : `+${t.monthsLate} mo`) : t.outcome === 'not-taken' ? 'retracted' : t.outcome,
+      note: outcomeNote(t),
       tone: (t.outcome === 'missed' ? 'missed' : t.outcome === 'not-taken' ? 'muted' : 'met') as StoryTone,
       struck: t.outcome === 'missed'
     }));
@@ -94,8 +83,8 @@ const partLabels: Record<string, Record<string, string>> = {
 };
 
 function partsStory(lineId: string, today: string): Story | null {
-  const story = buildDelayStory(lineId, lines[lineId]?.milestones ?? [], today);
-  const parts = (story?.sections ?? []).flatMap((s) => (s.opening && s.earliest ? [{ s, late: monthsBetween(s.earliest.target, s.opening.date) }] : []));
+  const story = lineDelayStory(lineId, today);
+  const parts = (story?.sections ?? []).flatMap((s) => (s.opening && s.monthsLate !== undefined ? [{ s, late: s.monthsLate }] : []));
   if (!story || parts.length < 2) return null;
   const name = lineShortLabels[lineId] ?? lineId;
   const missed = parts.reduce((n, p) => n + p.s.missed, 0);
@@ -121,26 +110,21 @@ function partsStory(lineId: string, today: string): Story | null {
 }
 
 function contractStory(id: string, today: string): Story | null {
-  const c = dataset.contracts[id];
-  const reading = deliveryReadings[id];
-  if (!c || !reading || c.contract_period !== reading.matches) return null;
-  const trains = resolvedTrainsets.filter((t) => t.contractId === id);
-  const arrivals = trains.flatMap((t) => { const d = delivered(t, today); return d ? [{ t, d }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
-  if (!arrivals.length) return null;
-  const firstArrival = arrivals[0].d;
-  const code = id.replace('bmrcl-', '').toUpperCase();
-  const marks = arrivals.map(({ t, d }) => ({ date: d, color: lineColors[t.displayLine] ?? '#8a928a' }));
+  const p = contractProgress(today).find((x) => x.id === id);
+  if (!p?.schedule || !p.deliveries.length) return null;
+  const c = p.contract;
+  const firstArrival = p.deliveries[0].date;
+  const marks = p.deliveries.map(({ train, date }) => ({ date, color: lineColors[train.displayLine] ?? '#8a928a' }));
+  const kicker = `${p.code} · ${p.makers.join(' / ')}`;
 
-  if (reading.due && c.awarded_on) {
-    const due = reading.due(c.awarded_on);
-    const carsPerTrain = dataset.rolling_stock[c.rolling_stock[0]]?.cars_per_trainset ?? 6;
-    const ordered = c.base_trainsets ?? (c.base_cars ? c.base_cars / carsPerTrain : arrivals.length);
+  if (!p.schedule.window && c.awarded_on) {
+    const due = p.schedule.due;
     return {
       id: `${id}-delivery`,
-      kicker: `${code} · CRRC / Titagarh`,
+      kicker,
       color: lineColors.yellow,
-      headline: `The ${code} trains were due by ${monthLabel(due)}. The first arrived in ${monthLabel(firstArrival)}.`,
-      body: `The contract allowed 173 weeks from its ${formatDate(c.awarded_on)} award. ${arrivals.length} of ${ordered} trains have been delivered so far, ${mo(monthsBetween(due, today))} after that deadline.`,
+      headline: `The ${p.code} trains were due by ${monthLabel(due)}. The first arrived in ${monthLabel(firstArrival)}.`,
+      body: `The contract allowed 173 weeks from its ${formatDate(c.awarded_on)} award. ${p.deliveries.length} of ${p.baseOrder} trains have been delivered so far, ${mo(monthsBetween(due, today))} after that deadline.`,
       link: { href: '/lifecycle', label: 'See every delivery' },
       visual: {
         type: 'window', start: c.awarded_on, end: today,
@@ -153,20 +137,21 @@ function contractStory(id: string, today: string): Story | null {
     };
   }
 
-  if (reading.window) {
-    const base = c.base_trainsets ?? arrivals.length;
-    const baseArrivals = arrivals.filter(({ t }) => t.sortNumber <= base);
-    const left = monthsBetween(today, reading.window.to);
+  const window = p.schedule.window;
+  if (window) {
+    // Top-up trains are numbered after the base order, so they don't count towards it.
+    const baseDelivered = p.deliveries.filter(({ train }) => train.sortNumber <= p.baseOrder).length;
+    const left = monthsBetween(today, window.to);
     return {
       id: `${id}-delivery`,
-      kicker: `${code} · BEML`,
+      kicker,
       color: lineColors.pink,
-      headline: `BEML's first train was due in ${monthLabel(reading.window.from)}. It arrived in ${monthLabel(firstArrival)}.`,
-      body: `${baseArrivals.length} of ${base} base-order trains delivered, with ${left > 0 ? `${mo(left)} of the original ${monthLabel(reading.window.from)}–${monthLabel(reading.window.to)} schedule left` : 'the original schedule over'}.`,
+      headline: `${p.builder}'s first train was due in ${monthLabel(window.from)}. It arrived in ${monthLabel(firstArrival)}.`,
+      body: `${baseDelivered} of ${p.baseOrder} base-order trains delivered, with ${left > 0 ? `${mo(left)} of the original ${monthLabel(window.from)}–${monthLabel(window.to)} schedule left` : 'the original schedule over'}.`,
       link: { href: '/fleet', label: 'See the fleet' },
       visual: {
         type: 'window', start: '2025-01-01', end: '2027-08-31',
-        band: { from: reading.window.from, to: reading.window.to, label: 'Original delivery schedule' },
+        band: { from: window.from, to: window.to, label: 'Original delivery schedule' },
         marks,
         flags: [{ date: firstArrival, label: `First train ${monthLabel(firstArrival)}`, tone: 'current' }],
         today,
@@ -185,18 +170,18 @@ function waitedStory(today: string): Story | null {
   }).sort((a, b) => b.days - a.days);
   if (!rows.length) return null;
   const top = rows[0];
-  const months = Math.round(top.days / 30.44);
+  const months = Math.round(toMonths(top.days));
   const median = rows[Math.floor(rows.length / 2)].days;
   return {
     id: 'delivery-to-passengers',
     kicker: 'Delivered, then waiting',
     color: lineColors[top.t.displayLine],
     headline: `${lineShortLabels[top.t.displayLine]} Line's ${top.t.trainsetNumber} waited ${months} months between delivery and its first passengers.`,
-    body: `Across ${rows.length} trains now in service, the typical wait from depot arrival to passenger service was ${Math.round(median / 30.44)} months. Prototypes and trains waiting for a line to open wait longest.`,
+    body: `Across ${rows.length} trains now in service, the typical wait from depot arrival to passenger service was ${Math.round(toMonths(median))} months. Prototypes and trains waiting for a line to open wait longest.`,
     link: { href: '/lifecycle', label: 'Compare on the lifecycle chart' },
     visual: {
-      type: 'bars', unit: 'mo', max: Math.ceil(top.days / 30.44),
-      rows: rows.slice(0, 6).map(({ t, days }) => ({ label: `${t.trainsetNumber} · ${lineShortLabels[t.displayLine]}`, value: Math.round((days / 30.44) * 10) / 10, color: lineColors[t.displayLine] })),
+      type: 'bars', unit: 'mo', max: Math.ceil(toMonths(top.days)),
+      rows: rows.slice(0, 6).map(({ t, days }) => ({ label: `${t.trainsetNumber} · ${lineShortLabels[t.displayLine]}`, value: Math.round(toMonths(days) * 10) / 10, color: lineColors[t.displayLine] })),
       caption: 'Months from depot arrival to first revenue service, longest six.'
     }
   };
@@ -219,8 +204,8 @@ function waitingNowStory(today: string): Story | null {
     body: `${byLine.map(([l, n]) => `${n} on ${lineShortLabels[l] ?? l}`).join(', ')}. Longest wait: ${lineShortLabels[top.t.displayLine]} ${top.t.trainsetNumber}, at the depot since ${formatDate(top.since)}.`,
     link: { href: '/fleet', label: 'See trains in testing' },
     visual: {
-      type: 'bars', unit: 'mo', max: Math.max(1, Math.ceil(top.days / 30.44)),
-      rows: rows.slice(0, 6).map(({ t, days }) => ({ label: `${t.trainsetNumber} · ${lineShortLabels[t.displayLine]}`, value: Math.round((days / 30.44) * 10) / 10, color: lineColors[t.displayLine], open: true })),
+      type: 'bars', unit: 'mo', max: Math.max(1, Math.ceil(toMonths(top.days))),
+      rows: rows.slice(0, 6).map(({ t, days }) => ({ label: `${t.trainsetNumber} · ${lineShortLabels[t.displayLine]}`, value: Math.round(toMonths(days) * 10) / 10, color: lineColors[t.displayLine], open: true })),
       caption: 'Months since depot arrival, still counting.'
     }
   };

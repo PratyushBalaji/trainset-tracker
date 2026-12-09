@@ -5,10 +5,7 @@ import { addDays, maxIsoDate, minIsoDate, todayIsoDate } from './date';
 import {
   buildTimelineSegments,
   getCurrentStage,
-  milestoneLabels,
-  stageColors,
-  stageDefinitions,
-  timelineStageDefinitions
+  milestoneLabels
 } from './lifecycle';
 import type {
   DateBounds,
@@ -21,8 +18,6 @@ import type {
 } from './types';
 
 export const dataset = rawDataset as RawDataset;
-
-export { lineColors, lineLabels } from './presentation';
 
 function lineLabel(line: LineId): string {
   return lineLabels[line] ?? `${line[0]?.toUpperCase() ?? ''}${line.slice(1)} Line`;
@@ -139,8 +134,6 @@ export const manufacturerOptions = Array.from(
 // Filter by the line a train runs on (operational, else intended). A train intended for one line but
 // running on another (e.g. 4RS-DM TS016: intended Purple, runs on Green) is listed only where it runs.
 export const lineOptions = Array.from(new Set(resolvedTrainsets.map((trainset) => trainset.displayLine))).sort();
-
-export { stageColors, stageDefinitions, timelineStageDefinitions };
 
 export function decorateTrainsetForDate(trainset: ResolvedTrainset, selectedDate: string): DatedTrainset {
   const current = getCurrentStage(trainset.milestones, selectedDate);

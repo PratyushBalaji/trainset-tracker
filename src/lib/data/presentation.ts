@@ -24,6 +24,13 @@ export const manufacturerCodes: Record<string, string> = { 'CRRC Nanjing Puzhen'
 
 export const manufacturerShortLabels: Record<string, string> = { 'CRRC Nanjing Puzhen': 'CRRC', 'Titagarh Rail Systems': 'Titagarh', BEML: 'BEML' };
 
+/** Short contract name shown to readers: bmrcl-4rs-dm → 4RS-DM. */
+export const contractCode = (contractId: string) => contractId.replace(/^bmrcl-/, '').toUpperCase();
+
+/** "A", "A and B", "A, B and C" (or "&" with conjunction '&'). */
+export const joinList = (items: string[], conjunction = 'and') =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`;
+
 /** URL value for a maker filter on Fleet and Lifecycle, e.g. ?maker=titagarh. */
 export const makerSlug = (maker: string) => (manufacturerShortLabels[maker] ?? maker).toLowerCase();
 

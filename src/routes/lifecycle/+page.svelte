@@ -7,7 +7,7 @@
   import GanttChart from '$lib/components/GanttChart.svelte';
   import HiddenTrains from '$lib/components/HiddenTrains.svelte';
   import ServiceChart from '$lib/components/ServiceChart.svelte';
-  import { orderForFilters } from '$lib/data/coverage';
+  import { orderForFilters } from '$lib/data/contract-progress';
   import TrainsetDetail from '$lib/components/TrainsetDetail.svelte';
   import { minIsoDate } from '$lib/data/date';
   import { buildTimelineSegments } from '$lib/data/lifecycle';

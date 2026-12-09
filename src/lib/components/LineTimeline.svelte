@@ -1,10 +1,10 @@
 <script lang="ts">
   import { ChevronDown } from '@lucide/svelte';
-  import { formatDate } from '$lib/data/date';
+  import { formatDate, toMonths } from '$lib/data/date';
   import { milestoneDateLabel, referenceCount } from '$lib/data/evidence';
   import { stageColors } from '$lib/data/lifecycle';
-  import { historyDateLabel, type HistoryEntry } from '$lib/data/line-timeline';
-  import { durationLabel, monthsBetween, type DelayStory, type OpeningTarget } from '$lib/data/delay-story';
+  import { entryPhase, historyDateLabel, type HistoryEntry } from '$lib/data/line-timeline';
+  import { durationLabel, outcomeText, type DelayStory, type OpeningTarget } from '$lib/data/delay-story';
   import SourceLinks from './SourceLinks.svelte';
   import TrainIcon from './TrainIcon.svelte';
   import { rollingStockDesign } from '$lib/data/presentation';
@@ -19,15 +19,7 @@
     return map;
   });
   const multiSection = $derived((story?.sections.length ?? 0) > 1);
-  const outcomeText = (t: OpeningTarget) =>
-    t.outcome === 'missed' ? (t.monthsLate === 0 && t.daysLate !== undefined ? `Missed by ${t.daysLate} day${t.daysLate === 1 ? '' : 's'}` : t.monthsLate !== undefined ? `Missed by ${t.monthsLate} month${t.monthsLate === 1 ? '' : 's'}` : 'Passed, not open yet')
-    : t.outcome === 'met' ? 'Met' : t.outcome === 'held' ? 'Held' : t.outcome === 'not-taken' ? 'Option not taken'
-    : t.outcome === 'superseded' ? 'Pushed back' : 'Current target';
-  const gapHeight = (days: number) => Math.round(Math.min(320, Math.max(44, (days / 30.44) * 6)));
-  const phaseOf = (entry: HistoryEntry) => {
-    const key = entry.groups?.[0]?.milestone.key;
-    return key === 'revenue_induction' ? 'service' : key === 'factory_dispatch' || key === 'depot_arrival' ? 'dispatch' : 'testing';
-  };
+  const gapHeight = (days: number) => Math.round(Math.min(320, Math.max(44, toMonths(days) * 6)));
 </script>
 
 <ol class="history" style={`--line-color: ${color}`} aria-label="Chronological line history">
@@ -38,7 +30,7 @@
     {@const isOpening = !!openingSection}
     {@const refs = entry.lineMilestone?.sources.length ?? entry.groups?.reduce((sum, group) => sum + group.milestone.sources.length, 0) ?? 0}
     <li id={entry.id} tabindex="-1" class="entry {entry.kind}" class:promise={!!target} class:opening={isOpening}
-      style={`--event-color: ${entry.kind === 'train' ? stageColors[phaseOf(entry)].color : '#17211d'}`}>
+      style={`--event-color: ${entry.kind === 'train' ? stageColors[entryPhase(entry)].color : '#17211d'}`}>
       {#if entry.kind === 'train' && entry.trainset && rollingStockDesign[entry.trainset.rollingStockId]}<span class="train-marker"><TrainIcon design={rollingStockDesign[entry.trainset.rollingStockId]} size={20} /></span>{/if}
       <div class="event-meta">
         {#if entry.lineMilestone}<span>{historyDateLabel(entry.lineMilestone)}</span>
@@ -59,7 +51,7 @@
       {/each}
       {#if openingSection?.opening && openingSection.earliest}
         {@const scope = multiSection ? `${openingSection.noun} ` : ''}
-        <p class="opening-note"><strong>{monthsBetween(openingSection.earliest.target, openingSection.opening.date)} months</strong> after the earliest recorded {scope}target ({openingSection.earliest.label}), with {openingSection.missed} {scope}target{openingSection.missed === 1 ? '' : 's'} missed along the way.</p>
+        <p class="opening-note"><strong>{openingSection.monthsLate} months</strong> after the earliest recorded {scope}target ({openingSection.earliest.label}), with {openingSection.missed} {scope}target{openingSection.missed === 1 ? '' : 's'} missed along the way.</p>
       {/if}
 
       {#if entry.kind !== 'today'}
