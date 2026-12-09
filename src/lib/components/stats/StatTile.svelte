@@ -16,20 +16,25 @@
   const parts = (text: string) => sentences(text).split('**').map((t, i) => ({ t, strong: i % 2 === 1 }));
   // How long something took. Never a line colour, so it can't be mistaken for one.
   const speed = (days: number, s: SpeedScale) => (days <= s.fast ? 'var(--fast)' : days > s.slow ? 'var(--slow)' : 'var(--mid)');
+  // The same three, dark enough to read as small text on a light tile.
+  const speedInk = (days: number, s: SpeedScale) => (days <= s.fast ? 'var(--fast-ink)' : days > s.slow ? 'var(--slow-ink)' : 'var(--mid-ink)');
+  // Flags near either end of a track are anchored inward so their labels stay inside the tile.
+  const edge = (left: number) => (left > 88 ? 'end' : left < 12 ? 'start' : '');
+  let vizWidth = $state(0);
   const pct = (date: string, start: string, end: string) => Math.max(0, Math.min(100, ((yearFraction(date) - yearFraction(start)) / (yearFraction(end) - yearFraction(start))) * 100));
   const years = (start: string, end: string) => Array.from({ length: Number(end.slice(0, 4)) - Number(start.slice(0, 4)) }, (_, i) => Number(start.slice(0, 4)) + i + 1);
 </script>
 
-<article class="tile {tile.size}" class:dark={tile.dark} class:has-route={tile.route} id={tile.id}>
+<article class="tile {tile.size}" class:dark={tile.dark} class:has-route={tile.route} id={tile.id} aria-labelledby={`${tile.id}-title`}>
   <div class="head">
-    <p class="kicker">{tile.kicker}</p>
+    <h3 class="kicker" id={`${tile.id}-title`}>{tile.kicker}</h3>
   </div>
   <!-- With a route map, headline and text share a row with it, so the chart always starts below the map. -->
   <div class="intro" class:with-side={tile.route || tile.icon} class:side-icon={tile.icon && !tile.route}>
   <div>
   {#if tile.big}
     <p class="big tnum">
-      {#each tile.big.parts as part, i}{#if i && tile.big.arrow}<span class="to" aria-label="down to">→</span>{/if}{#if part.struck}<s>{part.n}</s>{:else}{part.n}{/if}{#if part.unit}<small>{part.unit}</small>{/if}{/each}
+      {#each tile.big.parts as part, i}{#if i && tile.big.arrow}<span class="sr"> to </span><span class="to" aria-hidden="true">→</span>{/if}{#if part.struck}<s>{part.n}</s>{:else}{part.n}{/if}{#if part.unit}<small>{part.unit}</small>{/if}{/each}
     </p>
   {/if}
   <p class="text">{#each parts(tile.text) as p}{#if p.strong}<strong>{p.t}</strong>{:else}{p.t}{/if}{/each}</p>
@@ -40,24 +45,24 @@
 
   {#if tile.viz}
     {@const v = tile.viz}
-    <div class="viz" class:top={v.type === 'board'}>
+    <div class="viz" class:top={v.type === 'board'} bind:clientWidth={vizWidth}>
       {#if v.type === 'window'}
         <div class="window" role="img" aria-label={v.flags.map((f) => f.label).join(', ')}>
           <span class="rail"></span>
           <span class="band" style={`left: ${pct(v.band.from, v.start, v.end)}%; width: ${pct(v.band.to, v.start, v.end) - pct(v.band.from, v.start, v.end)}%`}></span>
           {#each v.ticks as t}<span class="tick" style={`left: ${pct(t.date, v.start, v.end)}%; background: ${t.color}`}></span>{/each}
-          {#each v.flags as f}<span class="flag" class:due={f.due} style={`left: ${pct(f.date, v.start, v.end)}%`}>{f.label}</span>{/each}
+          {#each v.flags as f}<span class="flag {edge(pct(f.date, v.start, v.end))}" class:due={f.due} style={`left: ${pct(f.date, v.start, v.end)}%`}>{f.label}</span>{/each}
           {#each years(v.start, v.end) as y}{#if `${y}-01-01` < v.end}<span class="yr" style={`left: ${pct(`${y}-01-01`, v.start, v.end)}%`}>{y}</span>{/if}{/each}
         </div>
         <div class="key">{#each v.legend as l}<span><i style={`--c: ${l.color}`}></i>{l.label}</span>{/each}</div>
       {:else if v.type === 'gaps'}
         <!-- Width follows the tile so every gap chart renders at the same height and scale. -->
-        {@const W = tile.size === 'w2' ? 258 : 560}
+        {@const W = Math.min(tile.size === 'w2' ? 258 : 560, Math.round(vizWidth) || Infinity)}
         {@const H = 170}
         {@const max = v.max}
         {@const bw = (W - 40) / v.bars.length}
         {@const y = (n: number) => H - 22 - (n / max) * (H - 34)}
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Days between deliveries, ${v.ends[0]} to ${v.ends[1]}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Days between deliveries, ${v.ends[0]} to ${v.ends[1]}: longest ${Math.max(...v.bars.map((b) => b.days))} days, latest ${v.bars[v.bars.length - 1].days} days`}>
           {#each [0, 30, 60, 90, 120].filter((n) => n <= max) as n}<line x1="30" x2={W} y1={y(n)} y2={y(n)} stroke="currentColor" stroke-opacity="0.08" /><text x="24" y={y(n) + 3} font-size="10" text-anchor="end" fill="var(--muted)">{n}</text>{/each}
           {#each v.bars as b, i}
             {@const h = Math.max(2, (b.days / max) * (H - 34))}
@@ -80,15 +85,16 @@
         <!-- Labels sit to the right of their dot (to the left near the right edge). -->
         {@const anchor = (i: number) => (x(i) > 230 ? 'end' : 'start')}
         {@const ax = (i: number) => (x(i) > 230 ? x(i) - 10 : x(i) + 10)}
-        <svg viewBox="0 0 300 226" role="img" aria-label={`Factory to depot days, ${v.ends[0]} to ${v.ends[1]}`}>
+        <svg viewBox="0 0 300 226" role="img" aria-label={`Factory to depot days, ${v.ends[0]} to ${v.ends[1]}: ${days[0]} days for the first, ${days[days.length - 1]} for the latest; longest ${days[top]}, shortest ${days[bottom]}`}>
           {#each [lo, Math.round((lo + hi) / 2), hi] as g}<line x1="18" x2="292" y1={y(g)} y2={y(g)} stroke="currentColor" stroke-opacity="0.07" /><text x="0" y={y(g) + 3} font-size="9" fill="var(--muted)">{g}</text>{/each}
           <polyline points={v.points.map((p, i) => `${x(i)},${y(p.days)}`).join(' ')} fill="none" stroke="#c9d0c5" stroke-width="1.5" />
           {#each v.points as p, i}<circle cx={x(i)} cy={y(p.days)} r={i === 0 || i === v.points.length - 1 ? 6 : 4} fill={p.approx ? 'var(--surface)' : speed(p.days, v.scale)} stroke={p.approx ? speed(p.days, v.scale) : 'none'} stroke-width="2"><title>{p.label}</title></circle>{/each}
-          <text x={ax(top)} y={y(days[top]) + 4} font-size="11" font-weight="700" text-anchor={anchor(top)} fill={speed(days[top], v.scale)}>{days[top]} days</text>
-          <text x={ax(bottom)} y={y(days[bottom]) + 4} font-size="11" font-weight="700" text-anchor={anchor(bottom)} fill={speed(days[bottom], v.scale)}>{days[bottom]} days</text>
+          <text x={ax(top)} y={y(days[top]) + 4} font-size="11" font-weight="700" text-anchor={anchor(top)} fill={speedInk(days[top], v.scale)}>{days[top]} days</text>
+          <text x={ax(bottom)} y={y(days[bottom]) + 4} font-size="11" font-weight="700" text-anchor={anchor(bottom)} fill={speedInk(days[bottom], v.scale)}>{days[bottom]} days</text>
           <text x="26" y="220" font-size="10" text-anchor="middle" fill="var(--muted)">{v.ends[0]}</text>
           <text x="286" y="220" font-size="10" text-anchor="middle" fill="var(--muted)">{v.ends[1]}</text>
         </svg>
+        <div class="key"><span><i style="--c: var(--fast)"></i>{v.scale.fast} days or less</span><span><i style="--c: var(--mid)"></i>{v.scale.fast + 1}–{v.scale.slow} days</span><span><i style="--c: var(--slow)"></i>more than {v.scale.slow}</span><span><i class="dot hollow"></i>approximate date</span></div>
       {:else if v.type === 'columns'}
         {@const max = Math.max(...v.bars.map((b) => b.days))}
         <!-- HTML bars rather than a fixed-shape SVG, so the chart grows to fill a tall tile. -->
@@ -196,9 +202,9 @@
 </article>
 
 <style>
-  .tile { --fast: #2a9d8f; --mid: #e6a23c; --slow: #c8553d; --travel: #9aa59a; --on: var(--ink); --on-2: var(--ink-3); --on-3: var(--muted); --soft: #e9ede5;
+  .tile { --fast: #2a9d8f; --mid: #e6a23c; --slow: #c8553d; --travel: #9aa59a; --fast-ink: #1f7a6f; --mid-ink: #8f5f10; --slow-ink: #a8432d; --on: var(--ink); --on-2: var(--ink-3); --on-3: var(--muted); --soft: #e9ede5;
     position: relative; display: flex; flex-direction: column; min-height: 220px; padding: 20px 22px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); color: var(--on); scroll-margin-top: 120px; }
-  .tile.dark { --on: #eef1ea; --on-2: #a9b3a6; --on-3: #8f998c; --muted: #8f998c; --soft: #ffffff10; background: #1b2420; border-color: #1b2420; }
+  .tile.dark { --fast-ink: var(--fast); --mid-ink: var(--mid); --slow-ink: #f09a85; --on: #eef1ea; --on-2: #a9b3a6; --on-3: #8f998c; --muted: #8f998c; --soft: #ffffff10; background: #1b2420; border-color: #1b2420; }
   .tile:target { outline: 3px solid var(--mid); outline-offset: 3px; }
   .w2 { grid-column: span 2; } .w3 { grid-column: span 3; } .w4 { grid-column: span 4; } .w6 { grid-column: span 6; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -213,7 +219,8 @@
   .intro-icon :global(.train-icon) { width: 100% !important; height: auto !important; }
   .route-map { margin-top: 6px; }
   .route-map :global(.india-route) { width: 100%; }
-  .kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-3); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .kicker { margin: 0; font-family: inherit; line-height: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-3); }
   .big { margin: 10px 0 4px; font: 800 clamp(40px, 4.6vw, 62px)/0.95 var(--font-display); letter-spacing: -0.04em; }
   .w2 .big { font-size: clamp(36px, 3.6vw, 50px); }
   .big small { font-size: 0.4em; letter-spacing: -0.01em; font-weight: 700; margin-left: 6px; color: var(--on-3); }
@@ -229,7 +236,8 @@
   .note { margin: 10px 0 0; white-space: pre-line; font-size: 12px; color: var(--on-3); }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; }
   .dark .foot { border-color: #ffffff17; }
-  .src { color: var(--on-3); text-decoration: none; }
+  /* Padding grows the tap target to 28px without moving the footer. */
+  .src { display: inline-block; padding-block: 6px; margin-block: -6px; color: var(--on-3); text-decoration: none; }
   .src:hover { color: var(--on); text-decoration: underline; }
   .key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--on-3); }
   .key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
@@ -240,7 +248,9 @@
   .tick { position: absolute; top: 44px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--on); }
   .flag { position: absolute; top: 92px; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--on); }
   .flag.due { top: 12px; color: #f09a85; }
-  .tile:not(.dark) .flag.due { color: var(--slow); }
+  .tile:not(.dark) .flag.due { color: var(--slow-ink); }
+  .flag.end { transform: translateX(-100%); margin-left: 1.5px; }
+  .flag.start { transform: none; margin-left: -1.5px; }
   .yr { position: absolute; top: 66px; transform: translateX(-50%); font-size: 10px; color: var(--on-3); }
 
   /* Bar lists stretch to the tile and spread their rows evenly, so a tall neighbour never leaves a gap. */
@@ -283,13 +293,14 @@
   .done-bar { position: absolute; top: 0; bottom: 0; border-radius: 6px 0 0 6px; background: var(--on); }
   .todo-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(90deg, var(--on-3) 0 6px, transparent 6px 10px); }
   .due { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--slow); }
-  .due span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; color: var(--slow); white-space: nowrap; }
+  .due span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--slow-ink); white-space: nowrap; }
   .today-line { position: absolute; top: 34px; bottom: 16px; border-left: 1.5px dotted var(--on-3); }
   .order-axis { position: relative; height: 16px; margin-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--on-3); }
   .order-axis span { position: absolute; top: 3px; transform: translateX(-50%); }
   .order-axis .now { font-weight: 700; color: var(--on-2); }
   .key i.dashed { background: repeating-linear-gradient(90deg, var(--on-3) 0 4px, transparent 4px 6px); }
   .key i.dot { border-radius: 50%; }
+  .key i.hollow { background: transparent; box-shadow: inset 0 0 0 2px var(--on-3); }
   .map { flex: 1; display: grid; place-items: center; }
   .map :global(figure) { margin: 0; width: min(100%, 500px); }
   .icons span { line-height: 0; }
@@ -297,6 +308,7 @@
   .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
   .ladder li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 10px; border-radius: 6px; background: var(--soft); }
   .ladder li span:last-child { font-weight: 700; color: var(--on-3); }
+  .dark .ladder li span:last-child { color: #9ba598; }
   .ladder li.missed span:first-child { text-decoration: line-through; text-decoration-color: #e0705a; color: var(--on-2); }
   .ladder li.missed span:last-child { color: #f09a85; }
   .ladder li.open { background: var(--c); font-weight: 700; }

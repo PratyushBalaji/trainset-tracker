@@ -31,6 +31,8 @@
   .moved { font-weight: 700; color: #ff6b4a; text-align: right; }
   @media (max-width: 520px) {
     .bh, .br { grid-template-columns: 8px minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.8fr) 30px; gap: 8px; }
-    .br { font-size: 11px; }
+    .br { font-size: 11px; align-items: start; }
+    /* Section names wrap rather than truncate: on touch there is no hover to reveal the rest. */
+    .sec { white-space: normal; overflow-wrap: anywhere; }
   }
 </style>

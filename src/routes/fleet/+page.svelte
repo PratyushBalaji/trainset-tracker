@@ -82,7 +82,7 @@
 </svelte:head>
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && selectedId && mobile) void clear(); }} />
 
-<main class="fleet-page" style={`--toolbar-height: ${toolbarHeight}px`}>
+<main class="fleet-page" style={`--toolbar-height: ${toolbarHeight}px; --timeline-dock-height: ${toolbarHeight}px`}>
   <FleetToolbar title="Fleet">
     {#snippet summary()}
       <span class="tnum"><strong class="svc">{fleet.tracked.inService}</strong> in service · <strong class="tst">{fleet.testing}</strong> undergoing testing{#if fleet.inTransit} · <strong class="dsp">{fleet.inTransit}</strong> in transit{/if} · as of {formatDate(trackerToday)}</span>

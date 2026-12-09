@@ -1,6 +1,7 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import { milestoneDateLabel } from '$lib/data/evidence';
+  import { contractCode } from '$lib/data/presentation';
   import type { DatedTrainset, TimelineSegment } from '$lib/data/types';
 
   import { onMount } from 'svelte';
@@ -33,7 +34,7 @@
 </script>
 
 <aside bind:this={card} class="interval-preview" class:ready={pos.ready} style={`--top: ${pos.top}px; --left: ${pos.left}px`} aria-label={pinned ? 'Pinned interval information' : 'Interval preview'} onpointerenter={onEnter} onpointerleave={onLeave} onfocusin={onEnter} onfocusout={onLeave}>
-  <header><div><strong>{trainset.trainsetNumber} · {trainset.lineSummary}</strong><small>{trainset.contractId.toUpperCase()} · {segment.label}</small></div><button type="button" class="preview-close" aria-label="Close interval information" title="Close interval information" onclick={onClose}><X size={16} /></button></header>
+  <header><div><strong>{trainset.trainsetNumber} · {trainset.lineSummary}</strong><small>{contractCode(trainset.contractId)} · {segment.label}</small></div><button type="button" class="preview-close" aria-label="Close interval information" title="Close interval information" onclick={onClose}><X size={16} /></button></header>
   <dl>{#each segment.sourceMilestones as milestone}<div><dt>{milestone.label}</dt><dd>{milestoneDateLabel(milestone)}</dd></div>{/each}</dl>
   <button type="button" class="open-details" onclick={onOpen}>See details</button>
 </aside>

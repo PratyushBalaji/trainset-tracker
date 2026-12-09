@@ -44,7 +44,7 @@
   .page-head .asof { margin-top: 10px; font-size: 13px; color: var(--muted); }
   .asof b { color: var(--ink); }
 
-  .topics { position: sticky; top: 64px; z-index: 5; display: flex; gap: 8px; margin: 28px -32px 0; padding: 10px 32px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); overflow-x: auto; scrollbar-width: none; }
+  .topics { position: sticky; top: var(--site-header-height); z-index: 5; display: flex; gap: 8px; margin: 28px -32px 0; padding: 10px 32px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); overflow-x: auto; scrollbar-width: none; }
   .topics a { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 600; }
   .topics a:hover { border-color: var(--ink-3); }
   .topics a span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; }
@@ -60,7 +60,6 @@
   @media (max-width: 980px) {
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 760px) { .topics { top: 0; } }
   @media (max-width: 520px) {
     .stats-page { padding: 28px 16px 64px; }
     .topics { margin: 20px -16px 0; padding: 10px 16px; }

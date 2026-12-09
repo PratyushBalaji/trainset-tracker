@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import FleetToolbar from '$lib/components/FleetToolbar.svelte';
@@ -24,6 +24,14 @@
     if (id) { selectedId = id; void tick().then(() => document.getElementById(`chart-name-${id}`)?.scrollIntoView({ block: 'center', behavior: 'instant' })); }
   });
   onDestroy(() => tracker.stop());
+  // The sticky toolbar's height, so keyboard focus scrolls rows clear of it (see :focus-visible in app.css).
+  let dockHeight = $state(0);
+  onMount(() => {
+    const toolbar = document.querySelector('.toolbar');
+    const observer = new ResizeObserver(() => { if (toolbar) dockHeight = toolbar.getBoundingClientRect().height; });
+    if (toolbar) observer.observe(toolbar);
+    return () => observer.disconnect();
+  });
 
   let dated = $derived(tracker.dated);
   let order = $derived(orderForFilters(tracker.lines.size === lineOptions.length ? undefined : tracker.lines, tracker.manufacturers));
@@ -59,7 +67,7 @@
 </svelte:head>
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && selectedId) void clear(); }} />
 
-<main class="lifecycle-page">
+<main class="lifecycle-page" style={`--timeline-dock-height: ${dockHeight}px`}>
   <FleetToolbar title="Lifecycle" playFrom={dataBounds.start}>
     {#snippet summary()}From factory to passengers.{/snippet}
   </FleetToolbar>

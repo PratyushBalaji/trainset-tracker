@@ -4,7 +4,7 @@
   import IntervalPreview from './IntervalPreview.svelte';
   import { axisTicks, barBox, barDescription, createChartDrag, labelNudge } from '$lib/data/gantt';
   import { emphasizedStage, initialInspection, inspectedBar, inspectionReducer, sameBar, togglePinned, type InspectionEvent } from '$lib/data/gantt-inspection';
-  import { formatDate, addDays, clampIsoDate, percentageBetween } from '$lib/data/date';
+  import { formatDate, addDays, clampIsoDate, daysBetween, percentageBetween } from '$lib/data/date';
   import { contractCode, lineColors, lineLabels, manufacturerShortLabels } from '$lib/data/presentation';
   import { stageColors, timelineStageDefinitions } from '$lib/data/lifecycle';
   import type { DateBounds, DatedTrainset, StageId, TimelineSegment } from '$lib/data/types';
@@ -91,6 +91,18 @@
   onDestroy(() => clearTimeout(leaveTimer));
 
   function keepPreview() { clearTimeout(leaveTimer); }
+
+  // Arrows move a day (a month with Shift), Page Up/Down a month, Home/End to the first date or today.
+  const dateSteps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageDown: -30, PageUp: 30 };
+  function stepDate(event: KeyboardEvent) {
+    const next = event.key === 'Home' ? bounds.start
+      : event.key === 'End' ? maxDate
+      : event.key in dateSteps ? addDays(selectedDate, dateSteps[event.key] * (event.shiftKey && event.key.startsWith('Arrow') ? 30 : 1))
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    onDateChange(clampIsoDate(next, bounds.start, maxDate));
+  }
   /** A short grace period, so moving from a bar onto its popover doesn't close it. */
   function leavePreview() {
     clearTimeout(leaveTimer);
@@ -124,6 +136,9 @@
 
   let plotInset = $derived(canvasSidePadding + plotSidePadding);
   let visibleTicks = $derived(axisTicks(bounds, canvasWidth - labelColumnWidth - 2 * plotInset));
+  // One gridline per labelled tick, so every line on the chart falls on a date the axis names.
+  const gridColor = 'rgba(112, 123, 113, 0.16)';
+  let gridImage = $derived(visibleTicks.length ? `linear-gradient(90deg, ${visibleTicks.map((t) => `transparent ${t.left}%, ${gridColor} ${t.left}%, ${gridColor} calc(${t.left}% + 1px), transparent calc(${t.left}% + 1px)`).join(', ')})` : 'none');
   let cursorLeft = $derived(percentageBetween(selectedDate, bounds.start, bounds.end));
   let cursorVisible = $derived(selectedDate >= bounds.start && selectedDate <= bounds.end);
   const dateLabelOffset = (percent: number, width: number) => labelNudge(percent, width, { width: canvasWidth, labelColumn: labelColumnWidth, inset: plotInset });
@@ -220,7 +235,7 @@
       {#if headingExtra}{@render headingExtra()}{/if}
     </div>
 
-    <div class="legend" aria-label="Lifecycle legend">
+    <div class="legend" role="group" aria-label="Highlight a stage">
       {#each timelineStageDefinitions as stage}
         <button
           class:phase-muted={highlightedStageId !== null && highlightedStageId !== stage.id}
@@ -256,8 +271,8 @@
       data-range-start={bounds.start}
       data-range-end={bounds.end}
       role="group"
-      aria-label="Drag across the Gantt chart to move the date cursor"
-      style={`--cursor-left: ${cursorLeft}%; --hover-left: ${hoverPercent}%; --label-width: ${labelColumnWidth}px; --axis-height: ${axisHeight}px; --canvas-pad-x: ${canvasSidePadding}px; --canvas-pad-bottom: ${canvasBottomPadding}px; --plot-pad-x: ${plotSidePadding}px; --plot-pad-y: ${plotVerticalPadding}px`}
+      aria-label="Lifecycle bars by trainset"
+      style={`--cursor-left: ${cursorLeft}%; --hover-left: ${hoverPercent}%; --label-width: ${labelColumnWidth}px; --axis-height: ${axisHeight}px; --canvas-pad-x: ${canvasSidePadding}px; --canvas-pad-bottom: ${canvasBottomPadding}px; --plot-pad-x: ${plotSidePadding}px; --plot-pad-y: ${plotVerticalPadding}px; --grid-image: ${gridImage}`}
       onpointerdown={handlePointerDown}
       onpointermove={handlePointerMove}
       onpointerup={handlePointerUp}
@@ -280,7 +295,7 @@
 
       <div class="timeline-track-layer">
         {#if cursorVisible}<span class="selected-date-line">
-          <button bind:clientWidth={cursorLabelWidth} style={`margin-left: ${dateLabelOffset(cursorLeft, cursorLabelWidth)}px`} data-date-cursor type="button" aria-label={`Drag selected date, ${formatDate(selectedDate)}`} onkeydown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); onDateChange(clampIsoDate(addDays(selectedDate, event.key === 'ArrowRight' ? 1 : -1), bounds.start, maxDate)); } }}>{formatDate(selectedDate)}</button>
+          <button bind:clientWidth={cursorLabelWidth} style={`margin-left: ${dateLabelOffset(cursorLeft, cursorLabelWidth)}px`} data-date-cursor type="button" role="slider" aria-label="Status date" aria-valuemin={0} aria-valuemax={daysBetween(bounds.start, maxDate)} aria-valuenow={daysBetween(bounds.start, selectedDate)} aria-valuetext={formatDate(selectedDate)} aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End" onkeydown={stepDate}>{formatDate(selectedDate)}</button>
         </span>{/if}
 
         {#if (isPointerInside || isDraggingDate) && hoverDate && hoverDate !== selectedDate}
@@ -408,7 +423,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 20px;
+    min-height: 28px;
     padding: 0 10px;
     border: 0;
     background: transparent;
@@ -625,6 +640,7 @@
     justify-content: space-between;
     min-width: 0;
     gap: 6px;
+    min-height: 26px;
     padding: 3px 5px 3px 8px;
     text-align: left;
   }
@@ -691,8 +707,7 @@
   .lane-plot {
     position: absolute;
     inset: 0 var(--plot-pad-x) 0 var(--plot-pad-x);
-    background-image: linear-gradient(90deg, rgba(112, 123, 113, 0.16) 1px, transparent 1px);
-    background-size: 16.66% 100%;
+    background-image: var(--grid-image);
   }
 
   .lane-cursor {
@@ -713,7 +728,6 @@
     display: block;
     min-width: 8px;
     height: 14px;
-    overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--stage-color) 72%, #17211d);
     border-radius: 4px;
     color: transparent;
@@ -724,6 +738,10 @@
       height 120ms ease,
       box-shadow 120ms ease;
   }
+
+  /* The label is for the accessible name only; the hit area reaches past the 14px bar to 28px. */
+  .segment > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .segment::before { content: ''; position: absolute; inset: -7px 0; }
 
   .segment.phase-muted {
     opacity: 0.42;
@@ -758,6 +776,12 @@
   .stage-service,
   .stage-testing {
     background: var(--stage-color);
+  }
+
+  /* Testing and Service are close in lightness, so Testing also carries a hatch: the stages stay apart
+     in greyscale, print and for colour-blind readers. */
+  .stage-testing {
+    background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0 2px, transparent 2px 5px);
   }
 
   /* Phones: fit to the screen, train numbers only (see `compact` in the script). */
