@@ -4,6 +4,7 @@
   import { injectSpeedInsights } from '@vercel/speed-insights/sveltekit';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
+  import { Coffee } from '@lucide/svelte';
   import { lineColors, lineOrder } from '$lib/data/presentation';
   import '../app.css';
 
@@ -63,6 +64,10 @@
     <a href="https://www.linkedin.com/in/pratyush-balaji/" target="_blank" rel="noreferrer" aria-label="Pratyush Balaji on LinkedIn" title="LinkedIn">
       <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.52v16.96C2 21.32 2.69 22 3.55 22h16.9c.86 0 1.55-.68 1.55-1.52V3.52c0-.84-.69-1.52-1.55-1.52ZM7.93 18.75H4.98V9.2h2.95v9.55ZM6.46 7.9a1.71 1.71 0 1 1 0-3.42 1.71 1.71 0 0 1 0 3.42Zm12.29 10.85H15.8v-4.65c0-1.11-.02-2.54-1.55-2.54-1.55 0-1.79 1.21-1.79 2.46v4.73H9.51V9.2h2.83v1.3h.04c.39-.74 1.36-1.52 2.8-1.52 3 0 3.57 1.97 3.57 4.53v5.24Z"/></svg>
     </a>
+    <a class="footer-coffee" href="https://buymeacoffee.com/pratyushbalaji" target="_blank" rel="noreferrer">
+      <Coffee size={18} aria-hidden="true" />
+      <span>Buy me a coffee</span>
+    </a>
   </div>
 </footer>
 
@@ -74,6 +79,8 @@
   .footer-contact a:hover { color: var(--ink); }
   .footer-socials a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
   .footer-socials a:hover { color: var(--ink); background: var(--hover); }
+  .footer-socials a.footer-coffee { display: inline-flex; gap: 8px; width: auto; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-3); text-decoration: none; }
+  .footer-socials a.footer-coffee:hover { border-color: var(--ink-3); }
   .brand-icon { display: inline-block; flex: none; line-height: 0; width: 28px; height: 28px; }
   .brand-icon :global(svg) { width: 100%; height: 100%; display: block; }
 </style>
