@@ -546,6 +546,14 @@
           "sources": [
             "https://x.com/blrmetrotracker/status/2103335065510129850"
           ]
+        },
+        "revenue_induction": {
+          "date": "2026-12-18",
+          "sources": [
+            "https://github.com/PratyushBalaji/trainset-tracker/issues/3#issuecomment-7834614384",
+            "https://github.com/PratyushBalaji/trainset-tracker/issues/3#issuecomment-7828228600"
+          ],
+          "comments": "In passenger service on or before 18 December 2026: a rider photographed car ND227 at a station that day. The NM127 to TS021 mapping assumes the NM number = TS number + 106 pattern seen on NM122-NM125, so the identity is provisional; the exact induction date is unconfirmed."
         }
       }
     },
@@ -571,6 +579,14 @@
             "https://x.com/blrmetrotracker/status/2112453858823913607"
           ],
           "comments": "TS022 was reported delivered to Peenya depot by 2026-10-19; unloading was documented on 2026-10-20 IST."
+        },
+        "revenue_induction": {
+          "date": "2026-12-18",
+          "sources": [
+            "https://github.com/PratyushBalaji/trainset-tracker/issues/3#issuecomment-7827883644",
+            "https://github.com/PratyushBalaji/trainset-tracker/issues/3#issuecomment-7813281790"
+          ],
+          "comments": "In passenger service on or before 18 December 2026: a rider photographed car 128 carrying passengers that day. The same rider reported induction around Sunday 13 December 2026 (unsourced). The NM128 to TS022 mapping assumes the NM number = TS number + 106 pattern, so the identity is provisional; the exact induction date is unconfirmed."
         }
       }
     },
